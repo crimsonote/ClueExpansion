@@ -1238,7 +1238,9 @@ namespace ClueDetail.Features.Host.DTTrap
             state.BaseProgress = 0f;
             state.Armed = true;
             state.Broken = true;
-            state.PendingForceAt = 0;
+            // 武装完成即开始 10 秒强制计时：即使对应任务一次都没完成，10 秒后的
+            // 下一次队列分配也会被强行提到同类型任务。未死亡完成会在此基础上续期。
+            state.PendingForceAt = state.Kind == TrapKind.Warp ? 0 : NowInt + 10;
             SetSlot0(device, 2);
             TrapStates.LastArmAt = NowInt;
 

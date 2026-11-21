@@ -74,8 +74,9 @@
 
 ### 水池 / 法阵
 
-- 陷阱武装期间，对应任务完成但未触发死亡（露娜、黑 Keep、出刀次数不足）→ `PendingForceAt = SurviveTime + 10`。
-- 不延后：10 秒内已分配的同类型任务正常跑；强制只作用于 **10 秒后的下一次队列分配**。
+- 武装完成即 `PendingForceAt = SurviveTime + 10`：即使对应任务一次都没完成，10 秒后的下一次队列分配也会被强行提到同类型任务。
+- 对应任务完成但未触发死亡（露娜、黑 Keep、出刀次数不足）时，从完成时刻续期 `+10`。
+- 不延后：10 秒内已分配的其他任务正常跑；强制只作用于 **到点后的下一次队列分配**。
 - 只在 `MissionManager.StartNextFromQueue` 把 `ScAquaticCapture`（40）/ `ScCandle`（4）提到队首；
   不替换 `NextType` 续链。水池两根竿随机，法阵只有一套。
 - `MissionManager` 是 internal，全部走反射（`MissionBridge`）。

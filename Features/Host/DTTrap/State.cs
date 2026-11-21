@@ -43,8 +43,8 @@ namespace ClueDetail.Features.Host.DTTrap
         public readonly Dictionary<int, float> LastResend = new Dictionary<int, float>();
 
         /// <summary>
-        /// “未触发死亡的完成”后，下一次同类型队列分配被强制的时刻（SurviveTime 秒）。
-        /// 0 = 没有待强制任务。
+        /// 下一次同类型队列分配被强制的时刻（SurviveTime 秒）。
+        /// 武装完成即开始计时；未死亡完成会从完成时刻续期。0 = 没有待强制任务。
         /// </summary>
         public int PendingForceAt;
 

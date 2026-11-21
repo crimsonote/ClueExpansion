@@ -101,7 +101,7 @@ namespace ClueDetail.Features.Host.DTTrap
             state.Armed = true;
             state.Broken = true;
             state.BaseProgress = 0f;
-            state.PendingForceAt = 0;
+            state.PendingForceAt = kind == TrapKind.Warp ? 0 : Logic.NowInt + 10;
             state.PreArmFishingPid = 0;
             state.PreArmFishingDeviceId = 0;
             Logic.SetSlot0(bear, 2);
