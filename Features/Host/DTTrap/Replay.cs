@@ -110,6 +110,164 @@ namespace ClueDetail.Features.Host.DTTrap
 
         internal static int VictimKey => _victimKey;
 
+        /// <summary>
+        /// 死者回传的磁带：首帧剪影固定给黑，让受害者本人作为普通 Spawn 出场。
+        /// </summary>
+        /// <remarks>
+        /// 原版 `BeginTape` 只给**首帧**玩家上黑影（0.1.21 Assembly-CSharp.decompiled.cs:32973）。
+        /// 首帧 `ApplySpawn`（:33277）、镜头 `ApplyArea`（:33339）、`ApplyRespawn`（:33298）、
+        /// `ChangeMyPlayer`（:32592）。这里固定把首帧换成黑：
+        /// - 黑本来就在磁带里（`RecordAllType` 记录了所有玩家）：直接复用黑的 Spawn，位置不动，
+        ///   首帧就是黑的原版黑影，黑没出刀也不突兀。
+        /// - 黑不在磁带里：注入黑的 Spawn（`IsGhost=true` 隐藏身体），再 `RespawnShot` 瞬移到
+        ///   2000 外，镜头用 `AreaShot` 锁到受害者。
+        /// 受害者始终补一个普通 `SpawnShot`。这样完全不需要客户端补丁。
+        /// 只改死者死亡磁带；捉迷藏磁带不经过本函数。
+        /// 运行时机：`GameRoom.Broadcast` 的 Prefix（主线程），此时 `S_TAPE` 已由原版组好。
+        /// </remarks>
+        internal static bool OnServerTape(S_TAPE pkt)
+        {
+            if (pkt == null || _victimKey == 0 || pkt.RecordTime != _victimKey)
+            {
+                return false;
+            }
+
+            if (pkt.SnapShots == null || pkt.SnapShots.Count < 2)
+            {
+                return false;
+            }
+
+            SnapShot first = pkt.SnapShots[0];
+            if (first == null || first.Type != ESnapShotType.SpawnShot || first.Spawn == null)
+            {
+                return false;
+            }
+
+            // 同一条 S_TAPE 若被重复广播，首帧已经是黑，直接跳过，避免二次改写。
+            if (first.Spawn.PlayerId == _blackPid)
+            {
+                return true;
+            }
+
+            int victimId = _victimPid;
+            int blackId = _blackPid;
+            if (blackId <= 0 || blackId == victimId)
+            {
+                global::ClueDetail.Core.Log.Warn(
+                    "DT陷阱回放：没有可用的黑，死者磁带保持原样（可能出现黑影）。");
+                return false;
+            }
+
+            PublicPlayerInfo victimSpawn = first.Spawn.Clone();
+            PublicPlayerInfo existingBlack = FindSpawn(pkt, blackId);
+            PublicPlayerInfo standIn;
+            bool blackPresent = existingBlack != null;
+            if (blackPresent)
+            {
+                // 黑在场上：复用他的真实 Spawn，首帧直接是黑的原版黑影。
+                standIn = existingBlack.Clone();
+                standIn.PlayerId = blackId;
+                standIn.IsGhost = false;
+                standIn.State = EPlayerState.Idle;
+            }
+            else
+            {
+                // 黑不在磁带里：注入黑的替身并隐藏，随后瞬移出画面。
+                var standInPlayer = Logic.FindPlayer(blackId);
+                if (standInPlayer == null || standInPlayer.PublicInfo == null)
+                {
+                    return false;
+                }
+
+                standIn = standInPlayer.PublicInfo.Clone();
+                standIn.PlayerId = blackId;
+                standIn.IsGhost = true;
+                standIn.State = EPlayerState.Idle;
+                if (victimSpawn.Pos != null)
+                {
+                    standIn.Pos = victimSpawn.Pos.Clone();
+                }
+            }
+
+            first.Spawn = standIn;
+            victimSpawn.IsGhost = false;
+            victimSpawn.State = EPlayerState.Idle;
+
+            // 首帧之后先让受害者本人正常出场。
+            pkt.SnapShots.Insert(1, new SnapShot
+            {
+                Type = ESnapShotType.SpawnShot,
+                TimeStamp = first.TimeStamp,
+                Spawn = victimSpawn,
+            });
+
+            int next = 2;
+            AreaSnapShot area = FindFirstArea(pkt);
+            if (area != null)
+            {
+                AreaSnapShot camera = area.Clone();
+                camera.CameraTargetId = victimId;
+                pkt.SnapShots.Insert(next++, new SnapShot
+                {
+                    Type = ESnapShotType.AreaShot,
+                    TimeStamp = first.TimeStamp,
+                    Area = camera,
+                });
+            }
+
+            if (!blackPresent && area != null)
+            {
+                // 只有注入的替身、且镜头已锁到受害者时才瞬移出画面。
+                pkt.SnapShots.Insert(next, new SnapShot
+                {
+                    Type = ESnapShotType.RespawnShot,
+                    TimeStamp = first.TimeStamp,
+                    Respawn = new RespawnSnapShot
+                    {
+                        PlayerId = blackId,
+                        Pos = new PosInfo
+                        {
+                            X = standIn.Pos.X + 2000f,
+                            Y = standIn.Pos.Y,
+                        },
+                    },
+                });
+            }
+
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱回放：死者磁带 key={_victimKey} 首帧黑影=#{blackId}（{(blackPresent ? "场上复用" : "注入隐藏")}），受害者 #{victimId} 正常出场。");
+            return true;
+        }
+
+        private static PublicPlayerInfo FindSpawn(S_TAPE pkt, int playerId)
+        {
+            for (int i = 0; i < pkt.SnapShots.Count; i++)
+            {
+                SnapShot s = pkt.SnapShots[i];
+                if (s != null && s.Type == ESnapShotType.SpawnShot && s.Spawn != null
+                    && s.Spawn.PlayerId == playerId)
+                {
+                    return s.Spawn;
+                }
+            }
+
+            return null;
+        }
+
+        private static AreaSnapShot FindFirstArea(S_TAPE pkt)
+        {
+            for (int i = 0; i < pkt.SnapShots.Count; i++)
+            {
+                SnapShot s = pkt.SnapShots[i];
+                if (s != null && s.Type == ESnapShotType.AreaShot && s.Area != null)
+                {
+                    return s.Area;
+                }
+            }
+
+            return null;
+        }
+
         // ══════════════════ 内部 ══════════════════
 
         private static bool ReplayEnabled()

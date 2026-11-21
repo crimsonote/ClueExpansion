@@ -44,9 +44,12 @@ namespace ClueDetail.Features.Host.DTTrap
             }
         }
 
-        /// <summary>给死者死亡磁带的 S_TAPE 打 TapeCount 魔数（客户端据此跳过黑影）。</summary>
+        /// <summary>
+        /// 死者死亡磁带出站前：首帧剪影换成黑，受害者本人正常出场，镜头锁受害者。
+        /// 顺便给 TapeCount 打魔数，作为客户端功能的备用标记。
+        /// </summary>
         [HarmonyPatch(typeof(ServerGameRoom), nameof(ServerGameRoom.Broadcast), new[] { typeof(IMessage), typeof(int) })]
-        internal static class ReplayMarkerHook
+        internal static class ReplayTapeHook
         {
             [HarmonyPrefix]
             private static void Prefix(IMessage packet)
@@ -55,7 +58,20 @@ namespace ClueDetail.Features.Host.DTTrap
                 if (!(packet is S_TAPE tape)) return;
                 if (DTTrapReplay.VictimKey == 0 || tape.RecordTime != DTTrapReplay.VictimKey) return;
 
-                tape.TapeCount = ReplaySentinel.TapeMarker;
+                try
+                {
+                    if (!DTTrapReplay.OnServerTape(tape))
+                    {
+                        // 原生改写失败时，才给客户端兜底功能打标记。
+                        tape.TapeCount = ReplaySentinel.TapeMarker;
+                    }
+                }
+                catch (global::System.Exception ex)
+                {
+                    // 改写异常时退回客户端兜底。
+                    tape.TapeCount = ReplaySentinel.TapeMarker;
+                    global::ClueDetail.Core.Log.Exception(ex, "DT陷阱回放：改写死者磁带失败。");
+                }
             }
         }
     }

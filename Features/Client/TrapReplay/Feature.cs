@@ -7,18 +7,18 @@ using Protocol;
 namespace ClueDetail.Features.Client.TrapReplay
 {
     /// <summary>
-    /// 客户端：让「死者死亡磁带」不要给死者套黑影。
+    /// 客户端兜底：服务端原生改写失败时，让「死者死亡磁带」不要给死者套黑影。
     /// </summary>
     /// <remarks>
     /// 原版 <c>RecordManager.BeginTape</c> 把磁带第一条 Spawn 的玩家当成“黑”，并调用
     /// <c>ChangeSilhouette(true)</c>。我们用服务端在 <c>S_TAPE.TapeCount</c> 里写的魔数识别
     /// 本模块的死者磁带，只对这些磁带还原剪影；捉迷藏回放的磁带没有魔数，完全不受影响。
-    /// 默认关闭。
+    /// 正常情况下服务端已经原生改写首帧，不会打魔数；本功能默认关闭，仅作兜底。
     /// </remarks>
     [PatchFeature(
         "ClueTrapReplay",
-        "客户端：仅对 DT 陷阱的“死者死亡磁带”跳过原版黑影遮罩，让死者以正常形象回放。默认关闭；" +
-        "捉迷藏回放的磁带不受影响。需服务端开 ReplayVictimTape。",
+        "客户端兜底：仅当服务端原生改写失败时，对 DT 陷阱的“死者死亡磁带”跳过原版黑影遮罩。" +
+        "默认关闭；捉迷藏回放的磁带不受影响。需服务端开 ReplayVictimTape。",
         defaultEnabled: false,
         side: FeatureSide.Client)]
     internal partial class ClueTrapReplayFeature

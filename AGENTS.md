@@ -493,7 +493,8 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     按电池/电脑室白方情况激活。黑幕在**已武装**时能看到对应红眼熊（无按 E / 无图钉）；会议开局
     报告末尾为扫描过尸体的玩家追加死亡信息（`[GameChat] DeathSummary`）。
     回放服务端默认补“破坏 / 同时刻黑镜头”磁带，死者磁带默认关（`ReplayVictimTape`）；
-    客户端 `ClueTrapReplay`（默认关）只对死者磁带撤销黑影；`ReplayMode=Auto` 自动跳过
+    死者磁带由服务端原生改写首帧（黑影给黑、受害者正常出场、镜头锁受害者），不需要客户端补丁；
+    `ClueTrapReplay`（默认关）仅在原生改写失败时兜底；`ReplayMode=Auto` 自动跳过
     捉迷藏 EndReplay 激活的对局。机制、锚点、边界见 `docs/DT陷阱.md`。
 ### 搁置（等用户决策，2026-10-20）
 
