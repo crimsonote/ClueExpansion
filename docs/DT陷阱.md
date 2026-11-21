@@ -175,10 +175,10 @@
   - **死者死亡磁带**（死者，死亡触发时）：默认关；服务端原生改写首帧，不需要客户端补丁；
   - **同时刻黑镜头**（黑，死亡触发时，key+1）：默认开，用于揭示黑的位置。
 - 调查阶段在原生索取之后，向对应客户端额外发 `S_REQUEST_TAPE`；磁带按 `RecordTime` 与正常刀杀一起排序播放。
-- 死者磁带的 `S_TAPE` 出站前由服务端原生改写：首帧剪影固定给黑——黑本来在磁带里就复用他的 Spawn（原版黑影），黑不在磁带里就注入 `IsGhost=true` 的替身并用 `RespawnShot` 瞬移出画面；同时用 `AreaShot.CameraTargetId` 把镜头锁到受害者。受害者本人补一个普通 `SpawnShot` 正常出场。
+- 死者磁带的 `S_TAPE` 出站前由服务端原生改写：首帧剪影固定给黑——黑本来在磁带里就复用他的 Spawn（原版黑影），黑不在磁带里就注入 `IsGhost=true` + `State=Hide`（柜子隐藏态）的替身并用 `RespawnShot` 瞬移出画面；同时用 `AreaShot.CameraTargetId` 把镜头锁到受害者。受害者本人补一个普通 `SpawnShot` 正常出场。
 - 只有原生改写失败时才把 `S_TAPE.TapeCount` 写成魔数 `ReplaySentinel.TapeMarker`；客户端 `ClueTrapReplay`（默认关）作为兜底，只对这条磁带撤销黑影。
 - **HideAndSeek 兼容**：`ReplayMode=Auto` 时通过反射检测 `HideAndSeek.Core.ModeRuntime.Bypass` / `Diagnostics.IsLoaded("EndReplay")` / `ReplayFeature.PlayOnEnd`；HS EndReplay 激活时完全跳过本模块的磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。
-- **原生无遮罩**：原版 `BeginTape` 无条件给第一条 Spawn 上黑影。服务端把首帧换成黑，受害者作为普通 Spawn 出场；镜头通过 `AreaShot.CameraTargetId` 锁到受害者，因此观看者不需要客户端补丁。黑本来在磁带里时，首帧黑影就是黑的原版表现；黑不在磁带里时，替身被 `IsGhost=true` 隐藏并瞬移出画面。`ClueTrapReplay`（默认关）只在服务端改写失败时兜底。
+- **原生无遮罩**：原版 `BeginTape` 无条件给第一条 Spawn 上黑影。服务端把首帧换成黑，受害者作为普通 Spawn 出场；镜头通过 `AreaShot.CameraTargetId` 锁到受害者，因此观看者不需要客户端补丁。黑本来在磁带里时，首帧黑影就是黑的原版表现；黑不在磁带里时，替身被 `IsGhost=true` + `State=Hide` 隐藏并瞬移出画面。`ClueTrapReplay`（默认关）只在服务端改写失败时兜底。
 
 ### 配置
 
