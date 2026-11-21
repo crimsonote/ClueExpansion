@@ -1268,7 +1268,7 @@ namespace ClueDetail.Features.Host.DTTrap
             return true;
         }
 
-        private static TriggerResult TryTrigger(TrapKind kind, ServerGamePlayer victim, ServerDevice device, ServerWarp warp)
+        internal static TriggerResult TryTrigger(TrapKind kind, ServerGamePlayer victim, ServerDevice device, ServerWarp warp)
         {
             TrapState state = TrapStates.Of(kind);
             if (state == null || !state.Armed)

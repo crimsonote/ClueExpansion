@@ -17,6 +17,9 @@ namespace ClueDetail.Features.Both.CommandBridge
         private const string DtCommandResultTypeName = "DT_Tools.Commands.CommandResult";
         private const string DtLogTypeName = "DT_Tools.Log";
 
+        /// <summary>防止「在 HandleList 的 Prefix 里又调 HandleList」造成递归。</summary>
+        private static bool _refreshing;
+
         /// <summary>本模块命令的前缀（用于快速判断"这条命令是不是我们的"）。</summary>
         private static bool IsOwnCommand(string name)
         {
@@ -50,6 +53,37 @@ namespace ClueDetail.Features.Both.CommandBridge
         /// <c>__result</c> 声明成 <c>object</c>：<c>CommandResult</c> 是本模块无法编译期引用的类型，
         /// Harmony 允许引用类型返回值用这种通用形式，反射构造后赋回即可（捉迷藏同款做法）。
         /// </remarks>
+        /// <summary>
+        /// 在 DT_Tools 首次生成命令表缓存时注入本模块命令。
+        /// </summary>
+        /// <remarks>
+        /// 原实现只依赖 <see cref="CommandBridgeFeature.OnPatched"/>，但 FeatureLoader 并不调用
+        /// <c>OnPatched</c> ⇒ 命令能执行却不在补全里。这里改挂 <c>CommandsApi.HandleList</c> 的
+        /// Prefix，在真正请求列表时先确保缓存已包含我们的命令；此时 DT_Tools 的命令注册已完成。
+        /// </remarks>
+        [HarmonyPatch]
+        internal static class CommandListHook
+        {
+            private static bool Prepare()
+            {
+                return AccessTools.TypeByName(DtCommandsApiTypeName) != null;
+            }
+
+            [HarmonyTargetMethod]
+            private static MethodBase TargetMethod()
+            {
+                Type api = AccessTools.TypeByName(DtCommandsApiTypeName);
+                return api == null ? null : AccessTools.Method(api, "HandleList");
+            }
+
+            [HarmonyPrefix]
+            private static void Prefix()
+            {
+                if (!FeatureLoader.Enabled<CommandBridgeFeature>()) return;
+                RefreshCommandList();
+            }
+        }
+
         [HarmonyPatch]
         internal static class ExecuteHook
         {
@@ -138,6 +172,12 @@ namespace ClueDetail.Features.Both.CommandBridge
             string[] parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
             string commandName = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
+            if (commandName == "cd_dt_trap" || commandName == "cddttrap")
+            {
+                ExecuteDTTrap(parts, out json, out display);
+                return;
+            }
+
             if (commandName == "cd_impersonate")
             {
                 ExecuteImpersonate(parts, out json, out display);
@@ -337,6 +377,12 @@ namespace ClueDetail.Features.Both.CommandBridge
         /// </remarks>
         internal static void RefreshCommandList()
         {
+            if (_refreshing)
+            {
+                return;
+            }
+
+            _refreshing = true;
             try
             {
                 if (!FeatureLoader.Enabled<CommandBridgeFeature>())
@@ -426,6 +472,10 @@ namespace ClueDetail.Features.Both.CommandBridge
             catch (Exception ex)
             {
                 global::ClueDetail.Core.Log.Warn($"命令桥：重建命令列表失败 — {ex.Message}");
+            }
+            finally
+            {
+                _refreshing = false;
             }
         }
 

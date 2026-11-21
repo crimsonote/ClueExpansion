@@ -24,7 +24,7 @@ namespace ClueDetail.Features.Both.CommandBridge
     /// </remarks>
     [PatchFeature(
         "CommandBridge",
-        "实验性：把本模块的命令接进 DT_Tools 的命令桥（终端 / WebUI / MCP 都能执行、能补全）。命令：cd_sabotage（强制开关破坏点）、cd_impersonate（调试：把某个玩家的操作记为另一个玩家）。",
+        "实验性：把本模块的命令接进 DT_Tools 的命令桥（终端 / WebUI / MCP 都能执行、能补全）。命令：cd_sabotage（强制开关破坏点）、cd_impersonate（调试：把某个玩家的操作记为另一个玩家）、cd_dt_trap（调试三处 DT 陷阱状态）。",
         defaultEnabled: true,
         side: FeatureSide.Both)]
     internal partial class CommandBridgeFeature
@@ -44,6 +44,13 @@ namespace ClueDetail.Features.Both.CommandBridge
                 "cd_impersonate <源玩家ID> <目标玩家ID> [秒] | off | status",
                 "调试：一段时间内把「源玩家」完成的设备使用记为「目标玩家」，用来验证" +
                 "「别人完成的线索在身份破坏期间是否显示为某人」。只影响源玩家，其他人不受影响。"),
+            (
+                "cd_dt_trap",
+                new[] { "cddttrap" },
+                "cd_dt_trap status | arm|disarm|toggle <pond|occult|warp|all> | kill <pond|occult|warp> [玩家ID] | reset",
+                "调试：查看 / 强制开关三处 DT 陷阱（水池 / 法阵 / 黑洞）的破坏状态。" +
+                "arm 会走真实收口（写「黑 切断了电力」、黑洞任务/开门、图钉）；" +
+                "kill 可指定玩家，省略则自动选一个白/黑幕；reset 复位全部与全局 CD。仅房主可用。"),
         };
 
         /// <summary>补丁挂好之后重建上游命令表缓存。</summary>

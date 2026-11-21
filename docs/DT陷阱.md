@@ -130,4 +130,22 @@
 - `Block` 只影响武装后新开始的操作，不碰已在进行中的操作。
 - 小熊不进 `AreaInfo`，所以 `S_INIT_MAP` 不会把它带给非黑客户端。
 - `OnDeadMurder → CreateHiddenCorpse` 会解引用 `black`（尸体元数据 / 脚步），所以死亡时传入真实黑；
-  `S_DEADLY_TRICK` 的 `AttackerId=0`，不演黑的动作。尸体元数据里的 killer 因此是黑（原版尸体创建要求非空 black）。
+  `S_DEADLY_TRICK` 的 `AttackerId=0`，**不会给黑发任何出刀动画**，所有客户端只演受害者那套 DT 表现。
+  黑只会收到 `S_KILL_PLAYER`（击杀倒计时 / HorrorBgm，单人），不是公共动画。尸体元数据里的 killer 因此是黑
+  （原版尸体创建要求非空 black）。
+
+## 9. 调试命令 `cd_dt_trap`
+
+命令桥（DT_Tools 终端 / WebUI / MCP）可用；仅房主。
+
+| 命令 | 作用 |
+| --- | --- |
+| `cd_dt_trap` / `cd_dt_trap status` | 查看三点状态、黑/出刀次数、全局 CD、黑洞开门/电池/任务 |
+| `cd_dt_trap arm <pond\|occult\|warp\|all>` | 强制武装（走真实收口：写破坏线索、黑洞任务/开门、图钉） |
+| `cd_dt_trap disarm <...>` | 强制解除 |
+| `cd_dt_trap toggle <...>` | 按当前状态切换 |
+| `cd_dt_trap kill <pond\|occult\|warp\|all> [玩家ID]` | 强制触发死亡；省略玩家则自动选白/黑幕 |
+| `cd_dt_trap <pond\|occult\|warp> <on\|off\|toggle>` | 上面的简写 |
+| `cd_dt_trap reset` | 全部解除、清全局 CD、熊恢复普通 |
+
+别名：`cddttrap`。

@@ -258,6 +258,8 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     ② 重建 `CommandsApi._cachedJson` 让命令进列表与补全（**纯文本追加**上游原表，不引 JSON 库）。
     命令：`cd_sabotage <clock|identity|both> <on|off|status>` —— 不经玩家操作直接翻转破坏点，
     收口与玩家交互完全相同（`Finish` → 广播 / 封锁 / 箭头 / 11037 线索 / 修复后 60 秒重派发）。
+    另有 `cd_dt_trap`（`status` / `arm|disarm|toggle <pond|occult|warp|all>` / `kill <...> [玩家ID]` / `reset`）
+    用于调试 DT 陷阱；它复用真实武装/解除收口。
     ⚠️ `Finish` 已改为**容忍 `player == null`**（命令没有操作者，进度条那步跳过）。
 12. ~~DT CONFIG 页的模块标签~~ **已做（待实机）**：`Core/Dt/DtBridge.cs` 的 `TryRegisterTag`。
     给 `FeatureTagCatalog.Entries` 追加一条 `{Tag, Key, Group, Label, Description}`（`Key = ClueDetail`、
