@@ -1,0 +1,133 @@
+# DT 陷阱（`Features/Host/DTTrap/`，实验性，纯服务端）
+
+三处 DT 点的“小熊破坏点”：花园水池、教室蜡烛法阵、电脑室黑洞。默认关闭。
+本文是机制地图与坑清单；规则红线见 `AGENTS.md`。
+
+## 0. 口径
+
+1. **小熊只对黑可见、可操作**；其他人完全看不到。黑靠近一定范围才成为“主人”，出现按 E 提示。
+2. **破坏读条**：默认 3 秒，可配置；中断保留进度。读条复用 `ShadowSabotage.BreakBar`（1039 汽水条）。
+3. **破坏完成**：小熊 `StateList[0]=2`（`benjamin_on`，红眼），图钉消失，全局 30 秒 CD 开始，并写一条
+   “黑 切断了电力”的角色线索。
+4. **图钉**表示“这里可以破坏”，不是“已经完成破坏”：
+   - 出现：生存阶段、功能开启、小熊未武装、黑 `RemainKill > 0`、全局 CD 已过。
+   - 消失：武装完成、CD 中、出刀次数不足、破坏被藏尸/解除/失效、离开 Survive、功能关闭。
+5. **死亡对象**：白（`White`）与黑幕（`Dark`）；黑（`Black`）永不死亡。
+6. **露娜护盾**：`CharData.Type == Luna` 或 `SkillComponent.Data.Type == Catastrophe` → 不死亡，操作照常，陷阱保持。
+7. **藏尸**：任何 `Device.AddHiddenCorpse`（原版 DT、`Warp.StoreCorpse`、拖拽、模组）都会让对应破坏立即失效；
+   DT 触发时再查一次。已写下的破坏线索保留。
+8. **出刀次数**：每次实际死亡 `RemainKill -= 1`；扣到 0 立即失效所有已武装陷阱，且不能继续武装。
+9. **黑交互**：`BlackMode` 三档，见 §4。三种都不会让黑死亡。
+
+## 1. 三处设施
+
+| 设施 | 设备 | 房间 | 藏尸/取尸 |
+| --- | --- | --- | --- |
+| 花园水池 | `DeadlyTrickStage` SubType 2，#10157 | Park 22 | 水池取尸 |
+| 教室蜡烛法阵 | `DeadlyTrickStage` SubType 3，#10158 | Classroom 18 | 蜡烛召唤取尸 |
+| 电脑室黑洞 | `WarpScience` #10138 | ComputerRoom 15 | 尸体藏 `WarpScience`，电脑室取尸 |
+| 图书馆端 | `WarpMagic` #10137 | Library 17 | 与黑洞相连的传送门 |
+
+黑洞两端传送都触发；死亡在操作端；尸体统一藏 `WarpScience`。
+
+## 2. 线索
+
+### 破坏线索
+
+- 在 **3 秒武装完成**时写一次，`PlayerId=66613` + 未知字段 100 = `WFusebox`，渲染“黑 切断了电力”。
+- `Time` = 武装完成时刻；`RoomId` = 挂载设备房间。
+- 挂载点配置 `ClueAnchor`：
+  - `Nearest`（默认）：水池=离熊最近的钓竿；法阵=离熊最近的蜡烛；黑洞=`WarpScience`。
+  - `First`：`FishingList` / `OccultCandleList` 第一台；黑洞=`WarpScience`。
+- 失效/解除/扣刀不足都不撤这条线索。
+
+### 传送线索
+
+- 黑洞实际传送时按原版 `RecordLastUsingPlayer` 写在**使用端**。
+- 死亡拦截时由本功能手动补写；与破坏线索互相独立。
+
+### 客户端渲染
+
+- `Core/ClueWhat.cs`：允许 `66613 + WFusebox` 走 `WFusebox`（“切断了电力”），卡面仍取设备。
+- `Features/Host/GameChat/ClueIndex.cs`：`/clue` 同步显示。
+- 未装插件的客户端仍显示原版“销毁了证据”。
+
+## 3. 触发与死亡
+
+- 水池：`Fishing.HandleEvent` 成功完成 `ScAquaticCapture`，任务正常完成 → 约 1.8 秒后 `PondTrick` + `DeathPond*`。
+- 法阵：`Occult.CheckAllCandle` 判定仪式完成，仪式正常完成 → 约 2.0 秒后 `OccultTrick` + `DeathOccultStageId` + `ArmSummonCandles()`。
+- 黑洞：`Warp.InteractMain`（电脑室端）与 `Warp.InteractMagic`（图书馆端）。只有确定死亡时才 `return false`
+  阻止传送；其他情况放行原版。死亡在操作端，约 2.5 秒后 `DeathWarp = WarpScience` + `OnDead`。
+- 延迟死亡执行前会再次确认：仍在 Survive、目标存活、目标不是黑。
+
+## 4. 黑交互 `BlackMode`
+
+| 值 | 行为 |
+| --- | --- |
+| `Keep` | 黑可正常完成/传送；不死亡、不扣刀；陷阱保持；水池/法阵进入 10 秒强制；黑洞等下一个人 |
+| `Block` | 只阻止**武装后新开始**的水池钓鱼、法阵蜡烛交互、黑洞传送；已开始的操作完全不干预；不死亡、不扣刀 |
+| `Cancel` | 黑完成/传送时取消这次破坏（小熊重置、撤图钉）；不死亡、不扣刀；操作照常；破坏线索保留 |
+
+## 5. 任务链
+
+### 水池 / 法阵
+
+- 陷阱武装期间，对应任务完成但未触发死亡（露娜、黑 Keep、出刀次数不足）→ `PendingForceAt = SurviveTime + 10`。
+- 不延后：10 秒内已分配的同类型任务正常跑；强制只作用于 **10 秒后的下一次队列分配**。
+- 只在 `MissionManager.StartNextFromQueue` 把 `ScAquaticCapture`（40）/ `ScCandle`（4）提到队首；
+  不替换 `NextType` 续链。水池两根竿随机，法阵只有一套。
+- `MissionManager` 是 internal，全部走反射（`MissionBridge`）。
+
+### 黑洞
+
+- `ScBatteryWarp`（26）= 电池运送到黑洞；`ScWarp`（13）= 激活任务；完成激活不死亡，传送才死亡。
+- 武装期间：从 `WaitMissionQueue` 暂存 26/13，不分配新黑洞任务。
+- 武装时：
+  - 没有进行中的黑洞任务 → 立即 `Warp.ForceGatesOpen()`；
+  - 有任务：电池未送到（`WarpScience.StateList[2] == 0`）→ 等待；电池已送到且电脑室没有非黑/黑幕存活玩家 →
+    `AbortWarpMissions()` + `ForceGatesOpen()`；否则等任务自然完成。
+- 解除/触发/失效后恢复暂存的黑洞任务。
+
+## 6. 配置段 `ClueDTTrap`
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `EnablePond` / `EnableOccult` / `EnableWarp` | true | 三点独立开关 |
+| `PosPondX/Y` | 9039 / 5000 | 水池熊坐标（实机复核） |
+| `PosOccultX/Y` | 3458 / 5850 | 法阵熊坐标（实机复核） |
+| `PosWarpX/Y` | 8962 / 3459 | 黑洞熊坐标（实机复核） |
+| `BreakSeconds` | 3 | 破坏读条 |
+| `ArmCooldownSeconds` | 30 | 全局武装 CD |
+| `InteractRadius` | 120 | 假主人进入半径 |
+| `BlackMode` | `Keep` | `Keep` / `Block` / `Cancel` |
+| `ClueAnchor` | `Nearest` | `Nearest` / `First` |
+| `MarkMap` | true | 图钉 + 平板条目 |
+
+## 7. 源码锚点（0.1.21）
+
+| 用途 | 位置 |
+| --- | --- |
+| 回合开始 | `GameRoom.StartSurvive` :174330 |
+| 每秒维护 | `GameRoom.SurvivalTick` :174298 |
+| 水池完成 | `Fishing.HandleEvent` :168524 |
+| 法阵完成 | `Occult.CheckAllCandle(Player)` :170813 |
+| 黑洞两端 | `Warp.InteractMain` :171468、`Warp.InteractMagic` :171538 |
+| 藏尸事件 | `Device.AddHiddenCorpse` :166354 |
+| 死亡 | `Player.OnDead` :179044；藏尸字段 :178270-178278 |
+| 出刀次数 | `Player.RemainKill` :178557、`GameRoom.BlackKillLimit` :172602 |
+| 任务队列 | `MissionManager.StartNextFromQueue` :169535、`StartMission` :169839 |
+| 黑洞任务 | `Start_ScBatteryWarp` :170033、`Start_ScWarp` :170040、`AbortWarpMissions` :169696 |
+| 黑洞开门 | `Warp.ForceGatesOpen` :171607 |
+| 小熊刷新 | `Summon.RefreshState` :4141 |
+
+## 8. 已知边界
+
+- 图钉使用 `S_SABOTAGE_MISSION` + `ScFusebox`，平板会多一条“拉电闸”式条目。
+- 水池 `S_DEADLY_TRICK` 以 `AttackerId=0` 广播，水花方向原版兜底 Bottom；要精确方向需另补客户端表现。
+- 黑洞尸体藏 `WarpScience`，取尸在电脑室；图书馆端死亡时尸体不在图书馆。
+- 功能关闭/换局会移除小熊和图钉，已写入的破坏线索保留。
+- 任务链优先级只改队列分配，不替换 `NextType` 续链。
+- `Block` 只影响武装后新开始的操作，不碰已在进行中的操作。
+- 小熊不进 `AreaInfo`，所以 `S_INIT_MAP` 不会把它带给非黑客户端。
+- `OnDeadMurder → CreateHiddenCorpse` 会解引用 `black`（尸体元数据 / 脚步），所以死亡时传入真实黑；
+  `S_DEADLY_TRICK` 的 `AttackerId=0`，不演黑的动作。尸体元数据里的 killer 因此是黑（原版尸体创建要求非空 black）。

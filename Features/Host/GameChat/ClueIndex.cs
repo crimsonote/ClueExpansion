@@ -119,7 +119,7 @@ namespace ClueDetail.Features.Host.GameChat
             }
 
             int breaker = device is BreakerDevice breakerDevice ? (int)breakerDevice.Kind : -1;
-            int what = device.DeviceData != null ? (int)device.DeviceData.WhatType : 0;
+            int what = WhatOf(device, info);
             int display = ClueDetail.Core.UnknownFields.GetDisplayTime(info);
             var row = new ClueRow
             {
@@ -264,6 +264,12 @@ namespace ClueDetail.Features.Host.GameChat
                 return Managers.GetText(Define.WHAT_CUT_POWER);
             }
 
+            // DT 陷阱：黑 66613 + 字段 100 = WFusebox，渲染成“切断了电力”。
+            if (playerId == 66613 && what == (int)EWhatType.WFusebox)
+            {
+                return Managers.GetText(Define.WHAT_CUT_POWER);
+            }
+
             if (Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = playerId }))
             {
                 return Managers.GetText(Define.WHAT_DESTROY_EVIDENCE);
@@ -277,7 +283,23 @@ namespace ClueDetail.Features.Host.GameChat
             if (row == null) { return false; }
             // 伪装的发信机痕迹也是角色线索，但它不是「销毁了证据」——按普通行渲染。
             if (Define.IsRoleClueId(row.PlayerId) && row.What == (int)EWhatType.WChat) { return false; }
+            // DT 陷阱的 66613 + WFusebox 是“黑破坏了设施”，不是“销毁了证据”；
+            // 不按销毁行渲染，避免拼上“设备处”和错误的动作。
+            if (row.PlayerId == 66613 && row.What == (int)EWhatType.WFusebox) { return false; }
             return Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = row.PlayerId });
+        }
+
+        private static int WhatOf(ServerDevice device, PropositionInfo info)
+        {
+            int what = device != null && device.DeviceData != null ? (int)device.DeviceData.WhatType : 0;
+            if (info != null
+                && info.PlayerId == 66613
+                && ClueDetail.Core.UnknownFields.GetWhat(info) == (int)EWhatType.WFusebox)
+            {
+                what = (int)EWhatType.WFusebox;
+            }
+
+            return what;
         }
 
         private static bool TryDeviceName(int deviceId, out string name)
@@ -389,7 +411,7 @@ namespace ClueDetail.Features.Host.GameChat
                     continue;
                 }
 
-                int what = device.DeviceData != null ? (int)device.DeviceData.WhatType : 0;
+                int deviceWhat = device.DeviceData != null ? (int)device.DeviceData.WhatType : 0;
                 for (int j = 0; j < device.ClueList.Count; j++)
                 {
                     PropositionInfo info = device.ClueList[j];
@@ -411,6 +433,13 @@ namespace ClueDetail.Features.Host.GameChat
 
                     int display = ClueDetail.Core.UnknownFields.GetDisplayTime(info);
                     int time = display != 0 ? display : info.Time;
+                    int what = deviceWhat;
+                    if (info.PlayerId == 66613
+                        && ClueDetail.Core.UnknownFields.GetWhat(info) == (int)EWhatType.WFusebox)
+                    {
+                        what = (int)EWhatType.WFusebox;
+                    }
+
                     result.Add(new ClueRow
                     {
                         PlayerId = info.PlayerId,

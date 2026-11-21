@@ -115,6 +115,7 @@ pwsh -File deploy.ps1          # 复制到游戏（游戏需先退出）
 | `GameChat` | `/say` `/clue` `/who` `/help`（黑队 `/say 0`） |
 | `ClueShare` | 调查阶段黑 ↔ 黑幕线索互通（1 = 开局线索，2 = 搜索线索） |
 | `ShadowSabotage` | 隐蔽破坏点（身份 / 时钟污染） |
+| `ClueDTTrap` | 实验性：三处 DT 点小熊破坏陷阱（水池 / 法阵 / 黑洞） |
 | `ClueShootReminder` | 回放拍摄提醒（0.1.21 已删除回放系统，功能空转） |
 | `CorpseMap` / `FlowerCarpet` | 尸体箭头 / 尸体撒花 |
 | `SecondVote` | 黑幕二次投票 |

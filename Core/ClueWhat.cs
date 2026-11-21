@@ -43,6 +43,23 @@ namespace ClueDetail.Core
         /// </remarks>
         public static EWhatType ResolveForCard(ClueManager.Clue clue)
         {
+            // DT 陷阱的“黑 切断了电力”：文本走 TryResolve 的专门分支，
+            // 但卡面仍应是**被破坏的那台设施**，不是电闸卡。
+            if (clue != null && clue.Info != null
+                && clue.Info.PlayerId == 66613
+                && UnknownFields.GetWhat(clue.Info) == (int)EWhatType.WFusebox)
+            {
+                EWhatType byDevice = ActivityMap.WhatOfDevice(
+                    ActivityMap.DeviceOf(clue.Info.PlayerId, clue.Info.Time, clue.Info.RoomId));
+                if (byDevice != EWhatType.WNone)
+                {
+                    return byDevice;
+                }
+
+                var trapCandidates = RoomDeviceScan.CandidatesOf(clue.Info.RoomId);
+                return trapCandidates.Count == 1 ? trapCandidates[0] : EWhatType.WNone;
+            }
+
             EWhatType what = Resolve(clue);
             if (what != EWhatType.WNone)
             {
@@ -125,6 +142,15 @@ namespace ClueDetail.Core
             {
                 what = EWhatType.WChat;
                 Diagnostics.TraceClue(roomId, playerId, time, traceWhat, false, "角色线索·发信机痕迹");
+                return true;
+            }
+
+            // DT 陷阱的破坏线索：角色 66613 + 字段 100 = WFusebox。
+            // 原版会把 66613 一律渲染成「销毁了证据」；这里让它显示「切断了电力」。
+            if (playerId == 66613 && traceWhat == (int)EWhatType.WFusebox)
+            {
+                what = EWhatType.WFusebox;
+                Diagnostics.TraceClue(roomId, playerId, time, traceWhat, false, "角色线索·黑方破坏设施");
                 return true;
             }
 

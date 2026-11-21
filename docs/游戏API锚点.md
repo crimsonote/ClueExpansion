@@ -140,3 +140,32 @@
 `Core/LocalizationData.cs` 是**生成文件**（46 条词条 × 5 语言），
 来源 `.tmps/gamedata/TextData.json`（0.1.16b 基线），不要手改。
 
+
+## 12. DT 陷阱（2026-11，0.1.21）
+
+> 机制、口径与边界见 `docs/DT陷阱.md`。
+
+| 目标 | 行号 | 用途 |
+| --- | --- | --- |
+| `GameRoom.StartSurvive()`（private） | 174330 | 每局重置、建熊、同步可见性 |
+| `GameRoom.SurvivalTick()`（private） | 174298 | 每秒维护、图钉、黑洞激活 |
+| `GameRoom.ChangeGameState(EGameState)`（public） | 173044 | 离开 Survive 清理 |
+| `Fishing.HandleEvent(Player, Packet)` | 168524 | 水池完成 |
+| `Occult.CheckAllCandle(Player)`（private） | 170813 | 法阵完成 |
+| `Warp.InteractMain(Player)`（private） | 171468 | 电脑室黑洞端传送 |
+| `Warp.InteractMagic(Player)`（private） | 171538 | 图书馆端传送 |
+| `Device.AddHiddenCorpse(int)` | 166354 | 任何藏尸事件 → 破坏失效 |
+| `Device.RecordLastUsingPlayer(Player, EWhatState)` | 166380 | 黑洞传送线索 |
+| `Player.OnDead(Player, EDeathType)` | 179044 | DT 死亡 |
+| `Player.DeathPondPos / DeathPondStageId / DeathPondSplashBit / DeathOccultStageId / DeathWarp` | 178270-178278 | 藏尸字段 |
+| `Player.RemainKill` | 178557 | 出刀次数（只减属性） |
+| `GameRoom.BlackKillLimit` | 172602 | 初始出刀次数 |
+| `MissionManager.StartNextFromQueue()`（private，internal 类型） | 169535 | 队列分配优先级 |
+| `MissionManager.StartMission(MissionData)`（private） | 169839 | 判断强制任务是否启动 |
+| `MissionManager.Start_ScBatteryWarp()` / `Start_ScWarp()` | 170033 / 170040 | 黑洞电池 / 激活任务 |
+| `MissionManager.AbortWarpMissions()` | 169696 | 强制激活时中止黑洞任务 |
+| `MissionManager.CheckAllCandle()` / `ArmSummonCandles()` | 170237 / 169753 | 法阵完成判定 / 召唤尸体 |
+| `Warp.ForceGatesOpen()` | 171607 | 打开两端传送 |
+| `DeadlyTrickStage.GetEdgePlacement(float,float,float)` / `GetFixedStagePos()` | 165330 / 165287 | 水池边缘 / 法阵中心 |
+| `Device.HasHiddenCorpse` / `Warp.HasCorpse` | 166269 / 171373 | 藏尸占用 / 藏尸检查 |
+| `Summon.RefreshState(RepeatedField<int>, bool)` | 4141 | `benjamin_on` 红眼 |
