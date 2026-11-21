@@ -21,7 +21,8 @@ namespace ClueDetail.Features.Host.DTTrap
         "实验性：花园水池、教室蜡烛法阵、电脑室黑洞旁各有一只只有黑能看见的小熊。" +
         "黑按 E 完成 3 秒破坏后，设施进入陷阱状态，并在设施的可搜索部件上留下“黑 切断了电力”线索。" +
         "白 / 黑幕第一个完成水池、最后一个完成法阵，或从激活的黑洞任一端传送时死亡并触发 DT 藏尸；黑永不死亡。" +
-        "破坏期间会调整任务链优先级、控制黑洞激活；任何藏尸事件都会立即让对应破坏失效。" +
+        "破坏期间会调整任务链优先级、控制黑洞激活；任何藏尸事件都会立即让对应破坏失效，" +
+        "并停止为小熊分配假主人、图钉与读条资格。" +
         "小熊只对黑可见，黑靠近才能操作；地图图钉只在“可以破坏”时出现。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
@@ -60,8 +61,8 @@ namespace ClueDetail.Features.Host.DTTrap
 
             PosPondX = config.Bind(section, "PosPondX", 9039f, "水池小熊的 X 坐标（默认在水池中央附近，实机需复核可达性）。");
             PosPondY = config.Bind(section, "PosPondY", 5000f, "水池小熊的 Y 坐标（默认在水池中央附近，实机需复核可达性）。");
-            PosOccultX = config.Bind(section, "PosOccultX", 3458f, "法阵小熊的 X 坐标（默认在法阵北侧，实机需复核可达性）。");
-            PosOccultY = config.Bind(section, "PosOccultY", 5850f, "法阵小熊的 Y 坐标（默认在法阵北侧，实机需复核可达性）。");
+            PosOccultX = config.Bind(section, "PosOccultX", 3458f, "法阵小熊的 X 坐标（默认在蜡烛圈中心）。");
+            PosOccultY = config.Bind(section, "PosOccultY", 5607f, "法阵小熊的 Y 坐标（默认在蜡烛圈中心，对齐 SchoolOccultTrick 的 3458,5607）。");
             PosWarpX = config.Bind(section, "PosWarpX", 8962f, "黑洞小熊的 X 坐标（默认在电脑室 WarpScience 附近，实机需复核可达性）。");
             PosWarpY = config.Bind(section, "PosWarpY", 3459f, "黑洞小熊的 Y 坐标（默认在电脑室 WarpScience 附近，实机需复核可达性）。");
 
@@ -145,7 +146,7 @@ namespace ClueDetail.Features.Host.DTTrap
                     "回放磁带模式：\n" +
                     "Auto = 默认；若捉迷藏 EndReplay 回放激活则跳过，否则使用香草回放磁带。\n" +
                     "Off = 不补任何磁带（仍会把黑 RecordTime 清零，避免串带）。\n" +
-                    "ForceVanilla = 即使捉迷藏回放激活也强制发送（可能冲突，慎用）。",
+                    "ForceVanilla = 仅在捉迷藏回放未激活时强制发送；已激活时会让步并告警一次，避免双开冲突。",
                     new AcceptableValueList<string>("Auto", "Off", "ForceVanilla")));
         }
 
@@ -154,11 +155,37 @@ namespace ClueDetail.Features.Host.DTTrap
         public static void OnLoaded()
         {
             TrapStates.ResetAll();
+            DTTrapReplay.Clear();
+            MigrateOccultPosition();
+        }
+
+        /// <summary>
+        /// 旧默认坐标 (3458,5850) 在法阵北侧；新默认是蜡烛圈中心 (3458,5607)。
+        /// 仅在用户没改过旧默认时做一次性迁移，避免覆盖手工坐标。
+        /// </summary>
+        private static void MigrateOccultPosition()
+        {
+            if (PosOccultX == null || PosOccultY == null)
+            {
+                return;
+            }
+
+            bool oldX = global::System.Math.Abs(PosOccultX.Value - 3458f) < 0.01f;
+            bool oldY = global::System.Math.Abs(PosOccultY.Value - 5850f) < 0.01f;
+            if (!oldX || !oldY)
+            {
+                return;
+            }
+
+            PosOccultY.Value = 5607f;
+            global::ClueDetail.Core.Log.Info(
+                "DT陷阱：法阵小熊坐标从旧默认 (3458,5850) 迁移到蜡烛圈中心 (3458,5607)。");
         }
 
         public static void OnEnabled()
         {
             TrapStates.ResetAll();
+            MigrateOccultPosition();
             Logic.ResetRoundState();
 
             // 大厅 / 选人阶段不要建设备：TrapDevice.SetInfo 需要地图区域。
@@ -176,6 +203,7 @@ namespace ClueDetail.Features.Host.DTTrap
         public static void OnDisabled()
         {
             Logic.CleanupAll();
+            DTTrapReplay.Clear();
             TrapStates.ResetAll();
             global::ClueDetail.Core.Log.Info("DT陷阱：功能已热关闭。");
         }
@@ -215,7 +243,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 case TrapKind.Pond:
                     return PosPondY != null ? PosPondY.Value : 5000f;
                 case TrapKind.Occult:
-                    return PosOccultY != null ? PosOccultY.Value : 5850f;
+                    return PosOccultY != null ? PosOccultY.Value : 5607f;
                 default:
                     return PosWarpY != null ? PosWarpY.Value : 3459f;
             }

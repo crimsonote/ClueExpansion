@@ -40,6 +40,8 @@
   - `Nearest`（默认）：水池=离熊最近的钓竿；法阵=离熊最近的蜡烛；黑洞=`WarpScience`。
   - `First`：`FishingList` / `OccultCandleList` 第一台；黑洞=`WarpScience`。
 - 失效/解除/扣刀不足都不撤这条线索。
+- 藏尸后该点进入封锁：不再分配假主人、不再发图钉、不能开始/继续读条，黑靠近只能看。
+  封锁按 `HasHiddenCorpse` 判定；新一局清空。
 
 ### 传送线索
 
@@ -94,7 +96,7 @@
 | --- | --- | --- |
 | `EnablePond` / `EnableOccult` / `EnableWarp` | true | 三点独立开关 |
 | `PosPondX/Y` | 9039 / 5000 | 水池熊坐标（实机复核） |
-| `PosOccultX/Y` | 3458 / 5850 | 法阵熊坐标（实机复核） |
+| `PosOccultX/Y` | 3458 / 5607 | 法阵熊坐标（蜡烛圈中心） |
 | `PosWarpX/Y` | 8962 / 3459 | 黑洞熊坐标（实机复核） |
 | `BreakSeconds` | 3 | 破坏读条 |
 | `ArmCooldownSeconds` | 30 | 全局武装 CD |
@@ -177,7 +179,10 @@
 - 调查阶段在原生索取之后，向对应客户端额外发 `S_REQUEST_TAPE`；磁带按 `RecordTime` 与正常刀杀一起排序播放。
 - 死者磁带的 `S_TAPE` 出站前由服务端原生改写：首帧剪影固定给黑——黑本来在磁带里就复用他的 Spawn（原版黑影），黑不在磁带里就注入 `IsGhost=true` + `State=Hide`（柜子隐藏态）的替身并用 `RespawnShot` 瞬移出画面；同时用 `AreaShot.CameraTargetId` 把镜头锁到受害者。受害者本人补一个普通 `SpawnShot` 正常出场。
 - 只有原生改写失败时才把 `S_TAPE.TapeCount` 写成魔数 `ReplaySentinel.TapeMarker`；客户端 `ClueTrapReplay`（默认关）作为兜底，只对这条磁带撤销黑影。
-- **HideAndSeek 兼容**：`ReplayMode=Auto` 时通过反射检测 `HideAndSeek.Core.ModeRuntime.Bypass` / `Diagnostics.IsLoaded("EndReplay")` / `ReplayFeature.PlayOnEnd`；HS EndReplay 激活时完全跳过本模块的磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。
+- **HideAndSeek 兼容**：通过反射读取 HS `ReplayFeature.Armed`（`!ModeRuntime.Bypass && PlayOnEnd && IsLoaded("EndReplay")`）判断回放是否真的激活；HS 已加载但 HS_Mode 关闭时 `Armed=false`，本模块正常录制。`Auto` 在 HS 回放激活时完全跳过磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。
+- **磁带 key 生命周期**：`OnStartSurvive` 清空；`OnLeaveSurvive` / `CleanupAll` 不清，key 必须活到侦探阶段 `RequestTapes`；`OnDisabled` 清空。发完请求也不清 `_victimKey`，因为 `OnServerTape` 改写死者磁带首帧还要用它。
+- **藏尸与回放**：`_deathSeen` 在陷阱死亡时置位；之后藏尸/黑解除触发的 `ClearSabotage` 不会丢弃已录的破坏磁带。未发生死亡时才丢弃。
+- **ForceVanilla**：HS 回放激活时会让步并告警一次，避免两套同时分配 key、发 `S_RECORD_REPLAY`/`S_REQUEST_TAPE`、抢 `S_TAPE` 播放。
 - **原生无遮罩**：原版 `BeginTape` 无条件给第一条 Spawn 上黑影。服务端把首帧换成黑，受害者作为普通 Spawn 出场；镜头通过 `AreaShot.CameraTargetId` 锁到受害者，因此观看者不需要客户端补丁。黑本来在磁带里时，首帧黑影就是黑的原版表现；黑不在磁带里时，替身被 `IsGhost=true` + `State=Hide` 隐藏并瞬移出画面。`ClueTrapReplay`（默认关）只在服务端改写失败时兜底。
 
 ### 配置
@@ -187,7 +192,7 @@
 | `ReplayTape` | true | 服务端是否补磁带 |
 | `ReplayVictimTape` | false | 是否录死者死亡磁带（服务端原生改写，不需要客户端补丁） |
 | `ReplayBlackShot` | true | 是否录同时刻黑镜头 |
-| `ReplayMode` | `Auto` | `Auto` / `Off` / `ForceVanilla` |
+| `ReplayMode` | `Auto` | `Auto` / `Off` / `ForceVanilla`（HS 激活时仍让步） |
 
 ## 12. 会议死亡信息（2026-11 追加）
 

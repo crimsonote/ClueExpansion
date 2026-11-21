@@ -366,7 +366,9 @@ namespace ClueDetail.Features.Host.DTTrap
 
         internal static void CleanupAll()
         {
-            DTTrapReplay.Clear();
+            // 注意：这里不能清 DTTrapReplay 的 key。CleanupAll 会在 Survive→Detective
+            // 时调用，磁带 key 还要留给侦探阶段的 RequestTapes 与 S_TAPE 改写。
+            // 新一局由 OnStartSurvive 清，功能关闭由 OnDisabled 清。
 
             for (int i = 0; i < TrapStates.All.Length; i++)
             {
@@ -680,6 +682,13 @@ namespace ClueDetail.Features.Host.DTTrap
                     continue;
                 }
 
+                // 藏尸后停止分配主人：已伪装的人立刻收回，且不再进入下面的距离判定。
+                if (HasHiddenCorpse(state.Kind))
+                {
+                    DropFakes(state, device);
+                    continue;
+                }
+
                 // 收回不该继续伪装的人
                 List<int> drop = null;
                 foreach (int pid in state.Faked)
@@ -736,6 +745,26 @@ namespace ClueDetail.Features.Host.DTTrap
                     }
                 }
             }
+        }
+
+        private static void DropFakes(TrapState state, TrapDevice device)
+        {
+            if (state == null)
+            {
+                return;
+            }
+
+            if (state.Faked.Count > 0)
+            {
+                foreach (int pid in new List<int>(state.Faked))
+                {
+                    var p = FindPlayer(pid);
+                    SendOwnerSlot(device, p, 0);
+                }
+            }
+
+            state.Faked.Clear();
+            state.LastResend.Clear();
         }
 
         private static void SendOwnerSlot(TrapDevice device, ServerGamePlayer player, int owner)
@@ -868,6 +897,11 @@ namespace ClueDetail.Features.Host.DTTrap
                 return false;
             }
 
+            if (HasHiddenCorpse(state.Kind))
+            {
+                return false;
+            }
+
             var black = FindBlackPlayer();
             if (black == null || !black.IsAlive || black.RemainKill <= 0)
             {
@@ -977,6 +1011,12 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
+            // 该点已经有藏尸：小熊只能看，不能开始破坏/解除，也不能重新挂主人。
+            if (HasHiddenCorpse(state.Kind))
+            {
+                return;
+            }
+
             // 小熊只对黑生效；即使有人伪造 C_INTERACT_SUMMON，也不能解除/推进。
             // 解除用离开半径（滞回带内仍可解除）；开始读条由 CanArm 用进入半径收紧。
             if (!IsAliveBlack(player) || DistSq(player, device) > DTTrapFeature.ExitRadiusSq)
@@ -1035,6 +1075,11 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             if (DistSq(player, device) > DTTrapFeature.EnterRadiusSq)
+            {
+                return false;
+            }
+
+            if (HasHiddenCorpse(state.Kind))
             {
                 return false;
             }
@@ -1102,6 +1147,11 @@ namespace ClueDetail.Features.Host.DTTrap
         private static bool CanOperate(ServerGamePlayer p, TrapDevice device, TrapState state)
         {
             if (!IsAliveBlack(p) || state.Armed || state.SessionPid != p.PublicInfo.PlayerId)
+            {
+                return false;
+            }
+
+            if (HasHiddenCorpse(state.Kind))
             {
                 return false;
             }
@@ -1434,6 +1484,10 @@ namespace ClueDetail.Features.Host.DTTrap
             state.PendingForceAt = 0;
             state.PreArmFishingPid = 0;
             state.PreArmFishingDeviceId = 0;
+
+            // 先清掉假主人记录，SetSlot0 才会把 StateList[1] 真正下发为 0。
+            state.Faked.Clear();
+            state.LastResend.Clear();
 
             TrapDevice device = FindDevice(state);
             if (device != null)

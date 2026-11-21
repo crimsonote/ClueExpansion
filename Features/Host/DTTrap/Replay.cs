@@ -28,10 +28,19 @@ namespace ClueDetail.Features.Host.DTTrap
         private static int _blackPid;
         private static bool _requested;
         private static bool _setterWarned;
+        private static bool _deathSeen;
+        private static bool _hsForceWarned;
 
         /// <summary>破坏被解除/失效且没有死亡：丢弃破坏磁带，避免在无关回放里多出一段。</summary>
         internal static void ClearSabotage()
         {
+            // 已经发生过陷阱死亡时，破坏磁带与死亡回放是同一批素材，不能因为
+            // 藏尸/黑解除而丢掉。新一局由 Clear() 重置 _deathSeen。
+            if (_deathSeen)
+            {
+                return;
+            }
+
             _sabotageKey = 0;
             _sabotagePid = 0;
         }
@@ -45,6 +54,8 @@ namespace ClueDetail.Features.Host.DTTrap
             _blackKey = 0;
             _blackPid = 0;
             _requested = false;
+            _deathSeen = false;
+            _hsForceWarned = false;
         }
 
         /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带。</summary>
@@ -67,6 +78,7 @@ namespace ClueDetail.Features.Host.DTTrap
         {
             // 不管回放开关如何，都清掉黑身上上一次刀杀的 RecordTime，避免尸体被串到旧磁带。
             ClearBlackRecordTime(black);
+            _deathSeen = true;
 
             if (!ReplayEnabled())
             {
@@ -103,6 +115,8 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             _requested = true;
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱回放：侦探阶段请求磁带 sabotage=#{_sabotagePid}/{_sabotageKey}，victim=#{_victimPid}/{_victimKey}，black=#{_blackPid}/{_blackKey}。");
             SendRequest(_sabotagePid, _sabotageKey, "破坏");
             SendRequest(_victimPid, _victimKey, "死亡现场");
             SendRequest(_blackPid, _blackKey, "黑镜头");
@@ -278,12 +292,19 @@ namespace ClueDetail.Features.Host.DTTrap
                 return false;
             }
 
-            if (DTTrapFeature.ReplayModeForce)
+            if (HideAndSeekReplayActive())
             {
-                return true;
+                if (DTTrapFeature.ReplayModeForce && !_hsForceWarned)
+                {
+                    _hsForceWarned = true;
+                    global::ClueDetail.Core.Log.Warn(
+                        "DT陷阱回放：捉迷藏 ReplayFeature 已激活，ForceVanilla 让步，本次不再抢录/索取磁带。");
+                }
+
+                return false;
             }
 
-            return !HideAndSeekReplayActive();
+            return true;
         }
 
         private static bool IsRealClient(ServerGamePlayer player)
@@ -383,6 +404,16 @@ namespace ClueDetail.Features.Host.DTTrap
         {
             try
             {
+                // Armed 是 HS 自己的唯一真相：!ModeRuntime.Bypass && PlayOnEnd && IsLoaded("EndReplay")。
+                // 只读它，避免“HS 已加载但模式没开”时误判成回放激活。
+                Type replayFeature = AccessTools.TypeByName("HideAndSeek.Features.Replay.ReplayFeature");
+                PropertyInfo armed = replayFeature?.GetProperty(
+                    "Armed", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                if (armed != null && armed.GetValue(null) is bool armedValue)
+                {
+                    return armedValue;
+                }
+
                 Type mode = AccessTools.TypeByName("HideAndSeek.Core.ModeRuntime");
                 PropertyInfo bypass = mode?.GetProperty("Bypass", BindingFlags.Public | BindingFlags.Static);
                 if (bypass != null && bypass.GetValue(null) is bool b && b)
