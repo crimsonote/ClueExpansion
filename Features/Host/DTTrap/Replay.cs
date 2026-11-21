@@ -119,8 +119,8 @@ namespace ClueDetail.Features.Host.DTTrap
         /// `ChangeMyPlayer`（:32592）。这里固定把首帧换成黑：
         /// - 黑本来就在磁带里（`RecordAllType` 记录了所有玩家）：直接复用黑的 Spawn，位置不动，
         ///   首帧就是黑的原版黑影，黑没出刀也不突兀。
-        /// - 黑不在磁带里：注入黑的 Spawn（`IsGhost=true` 隐藏身体），再 `RespawnShot` 瞬移到
-        ///   2000 外，镜头用 `AreaShot` 锁到受害者。
+        /// - 黑不在磁带里：注入黑的 Spawn（`IsGhost=true` + `State=Hide` 柜子隐藏态，身体和
+        ///   名牌都不显示），再 `RespawnShot` 瞬移到 2000 外，镜头用 `AreaShot` 锁到受害者。
         /// 受害者始终补一个普通 `SpawnShot`。这样完全不需要客户端补丁。
         /// 只改死者死亡磁带；捉迷藏磁带不经过本函数。
         /// 运行时机：`GameRoom.Broadcast` 的 Prefix（主线程），此时 `S_TAPE` 已由原版组好。
@@ -182,7 +182,8 @@ namespace ClueDetail.Features.Host.DTTrap
                 standIn = standInPlayer.PublicInfo.Clone();
                 standIn.PlayerId = blackId;
                 standIn.IsGhost = true;
-                standIn.State = EPlayerState.Idle;
+                // 只 IsGhost 还不够：Hide 会像躲柜子一样把身体和名牌一起藏掉。
+                standIn.State = EPlayerState.Hide;
                 if (victimSpawn.Pos != null)
                 {
                     standIn.Pos = victimSpawn.Pos.Clone();
