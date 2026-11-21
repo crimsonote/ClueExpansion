@@ -140,6 +140,17 @@ namespace ClueDetail.Features.Host.GameChat
 
             // 再帮助，且与 /help 完全一致（同一个可用命令表）。
             Reply(room, player, null, HelpLines(room));
+
+            // 最末尾：已搜索尸体的基本死亡信息。
+            if (DeathSummaryEnabled)
+            {
+                List<string> deaths = BuildDeathLines(room, player, seesAll);
+                if (deaths.Count > 0)
+                {
+                    deaths.Insert(0, "【死亡信息】");
+                    Reply(room, player, null, deaths);
+                }
+            }
         }
 
         /// <summary><c>/help</c> 与会议报告共用的帮助正文。</summary>

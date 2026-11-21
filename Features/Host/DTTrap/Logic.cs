@@ -336,6 +336,7 @@ namespace ClueDetail.Features.Host.DTTrap
         internal static void OnStartSurvive()
         {
             TrapStates.ResetAll();
+            DTTrapReplay.Clear();
             EnsureDevices();
             ResetBears();
             SyncAll();
@@ -365,6 +366,8 @@ namespace ClueDetail.Features.Host.DTTrap
 
         internal static void CleanupAll()
         {
+            DTTrapReplay.Clear();
+
             for (int i = 0; i < TrapStates.All.Length; i++)
             {
                 Invalidate(TrapStates.All[i].Kind, "离开生存阶段");
@@ -502,52 +505,63 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            var blacks = new List<ServerGamePlayer>();
+            var viewers = new List<ServerGamePlayer>();
             for (int i = 0; i < room.Players.Count; i++)
             {
                 var p = room.Players[i];
-                if (p != null && p.PublicInfo != null && p.Session != null && p.Color == EPlayerColor.Black)
+                if (p == null || p.PublicInfo == null || p.Session == null)
                 {
-                    blacks.Add(p);
+                    continue;
+                }
+
+                if (p.Color == EPlayerColor.Black)
+                {
+                    viewers.Add(p);
+                }
+                else if (p.Color == EPlayerColor.Dark && p.IsAlive && !p.IsSpectator && !p.PublicInfo.IsGhost)
+                {
+                    viewers.Add(p);
                 }
             }
 
-            // 收回不再是黑 / 已离场的 spawn
-            List<int> stale = null;
+            // 收回不该继续看到的 spawn：黑看全部；黑幕只看已武装；其他人一律没有。
+            List<int> stalePids = null;
+            List<TrapKind> staleKinds = null;
             foreach (var pair in TrapStates.Spawned)
             {
                 var p = FindPlayer(pair.Key);
-                if (p == null || p.Session == null || p.Color != EPlayerColor.Black)
+                foreach (TrapKind kind in new List<TrapKind>(pair.Value))
                 {
-                    stale = stale ?? new List<int>();
-                    stale.Add(pair.Key);
-                }
-            }
-
-            if (stale != null)
-            {
-                for (int i = 0; i < stale.Count; i++)
-                {
-                    int pid = stale[i];
-                    var p = FindPlayer(pid);
-                    foreach (TrapKind kind in new List<TrapKind>(TrapStates.Spawned[pid]))
+                    TrapState state = TrapStates.Of(kind);
+                    if (!DTTrapFeature.KindEnabled(kind) || FindDevice(state) == null || !ShouldSee(p, state))
                     {
-                        SendRemove(p, kind);
+                        stalePids = stalePids ?? new List<int>();
+                        staleKinds = staleKinds ?? new List<TrapKind>();
+                        stalePids.Add(pair.Key);
+                        staleKinds.Add(kind);
                     }
-
-                    TrapStates.DropSpawned(pid);
                 }
             }
 
-            for (int i = 0; i < blacks.Count; i++)
+            if (stalePids != null)
             {
-                var p = blacks[i];
+                for (int i = 0; i < stalePids.Count; i++)
+                {
+                    var p = FindPlayer(stalePids[i]);
+                    SendRemove(p, staleKinds[i]);
+                    TrapStates.UnmarkSpawned(stalePids[i], staleKinds[i]);
+                }
+            }
+
+            for (int i = 0; i < viewers.Count; i++)
+            {
+                var p = viewers[i];
                 int pid = p.PublicInfo.PlayerId;
 
                 for (int j = 0; j < TrapStates.All.Length; j++)
                 {
                     TrapState state = TrapStates.All[j];
-                    if (!DTTrapFeature.KindEnabled(state.Kind))
+                    if (!DTTrapFeature.KindEnabled(state.Kind) || !ShouldSee(p, state))
                     {
                         continue;
                     }
@@ -565,6 +579,26 @@ namespace ClueDetail.Features.Host.DTTrap
                     }
                 }
             }
+        }
+
+        private static bool ShouldSee(ServerGamePlayer p, TrapState state)
+        {
+            if (p == null || p.PublicInfo == null || p.Session == null || state == null)
+            {
+                return false;
+            }
+
+            if (p.Color == EPlayerColor.Black)
+            {
+                return true;
+            }
+
+            if (p.Color == EPlayerColor.Dark)
+            {
+                return state.Armed && p.IsAlive && !p.IsSpectator && !p.PublicInfo.IsGhost;
+            }
+
+            return false;
         }
 
         private static void SendSpawn(ServerGamePlayer player, TrapDevice device, TrapState state)
@@ -1164,6 +1198,7 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             ClueWriter.RecordSabotage(state.Kind);
+            DTTrapReplay.OnArmed(player ?? FindBlackPlayer());
 
             if (state.Kind == TrapKind.Warp)
             {
@@ -1171,6 +1206,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 MissionControl.MaintainWarpActivation();
             }
 
+            SyncVisibility();
             SyncPins();
 
             global::ClueDetail.Core.Log.Info(
@@ -1341,6 +1377,8 @@ namespace ClueDetail.Features.Host.DTTrap
                 MissionControl.RestoreWarpMission();
             }
 
+            SyncVisibility();
+            DTTrapReplay.PrepareDeath(victim, black);
             Death.Trigger(kind, victim, device, warp, black);
             return TriggerResult.Death;
         }
@@ -1408,6 +1446,12 @@ namespace ClueDetail.Features.Host.DTTrap
                 MissionControl.RestoreWarpMission();
             }
 
+            if (wasArmed)
+            {
+                DTTrapReplay.ClearSabotage();
+            }
+
+            SyncVisibility();
             SyncPins();
 
             if (wasArmed)

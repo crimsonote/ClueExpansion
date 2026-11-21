@@ -109,6 +109,7 @@ namespace ClueDetail.Features.Host.DTTrap
 
             // 调试武装与真实武装走同一收口：写破坏线索、黑洞任务/开门、图钉。
             ClueWriter.RecordSabotage(kind);
+            DTTrapReplay.OnArmed(Logic.FindBlackPlayer());
             if (kind == TrapKind.Warp)
             {
                 MissionControl.StashWarpMission();

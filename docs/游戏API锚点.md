@@ -169,3 +169,20 @@
 | `DeadlyTrickStage.GetEdgePlacement(float,float,float)` / `GetFixedStagePos()` | 165330 / 165287 | 水池边缘 / 法阵中心 |
 | `Device.HasHiddenCorpse` / `Warp.HasCorpse` | 166269 / 171373 | 藏尸占用 / 藏尸检查 |
 | `Summon.RefreshState(RepeatedField<int>, bool)` | 4141 | `benjamin_on` 红眼 |
+
+## 13. DT 陷阱回放与死亡信息（2026-11，0.1.21）
+
+| 目标 | 行号 | 用途 |
+| --- | --- | --- |
+| `Player.OnDamaged` | 179016 | 原生刀杀：设置 `RecordTime` 并给凶手发 `S_RECORD_REPLAY` |
+| `Player.OnDeadMurder` / `Corpse` ctor | 171882 / 171855 | `CorpseMeta.RecordTime` 取 `black.RecordTime` |
+| `TrialManager.StartDetective` 的索带段 | 174553 | 只按 `CorpseMeta.RecordTime > 0` 向凶手索取 |
+| `RecordManager.ReserveSaveTape` / `BuildUploadTape` | 32714 / 32776 | 客户端 9 秒后固化磁带 |
+| `RecordManager.BeginTape` / `ChangeSilhouette` | 32985 / 33001 | 第一条 Spawn 被当成“黑”并上黑影 |
+| `RecordManager.ApplyDeadlyTrick` | 33378 | 回放 DT 动作 |
+| `PacketHandler.Handle_S_TAPE` / `RecordManager.AddPlayTape` | 44441 / 32851 | 磁带进入播放列表 |
+| `HostPacketHandler.Handle_C_TAPE` | 177969 | 客户端回传磁带 → 服务端广播 |
+| `Corpse.GetDisplayTime` | 171982 | 已报告精确 / 未报告模糊区间 |
+| `DeviceManager.Scan(Player,int)` | 166680 | 记录谁扫描过尸体 |
+| `Player.OnDead` | 179044 | 记录死因（死亡字段清理前） |
+| `GameRoom.StartDetective` | 174486 | 追加索取陷阱磁带 |

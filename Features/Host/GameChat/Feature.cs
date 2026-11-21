@@ -48,12 +48,17 @@ namespace ClueDetail.Features.Host.GameChat
         /// </remarks>
         public static ConfigEntry<int> MaxLineWidth { get; private set; }
 
+        /// <summary>会议开局报告末尾是否追加“已搜索尸体的死亡信息”。</summary>
+        public static ConfigEntry<bool> DeathSummary { get; private set; }
+
         /// <summary>单条聊天消息最多渲染 3 行（原版聊天预制体的行数上限）。</summary>
         /// <remarks>
         /// 与捉迷藏的 <c>MaxLinesPerMessage = 3</c> 是同一条硬约束：超了会被截断或撑破布局，
         /// 所以长文本必须按 3 行一段拆成多条消息依次发。
         /// </remarks>
         internal const int MaxLinesPerMessage = 3;
+
+        internal static bool DeathSummaryEnabled => DeathSummary == null || DeathSummary.Value;
 
         public static void Bind(ConfigFile config, string section)
         {
@@ -66,6 +71,14 @@ namespace ClueDetail.Features.Host.GameChat
                     "折出来的行同样计入「每条消息最多 3 行」的上限。\n" +
                     "气泡放不下的行会被原版 TMP 直接截断，所以这个值不宜超过气泡实际宽度。",
                     new AcceptableValueRange<int>(20, 200)));
+
+            DeathSummary = config.Bind(
+                section,
+                "DeathSummary",
+                true,
+                "会议开局线索报告的最末尾，为“已经扫描过尸体”的玩家追加基本死亡信息：\n" +
+                "死者昵称 / 模糊或精确死亡时间 / 死亡房间 / 死因（刀伤、黑洞、魔法、溺水、其他）。\n" +
+                "死者与旁观者自动获得全部线索，因此也会收到全部死亡信息。");
         }
 
         /// <summary>

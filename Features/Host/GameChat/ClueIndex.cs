@@ -140,6 +140,7 @@ namespace ClueDetail.Features.Host.GameChat
         internal static void Clear()
         {
             Index.Clear();
+            ResetDeathReport();
         }
 
         private static string KeyOf(int playerId, int time, int roomId)
@@ -741,6 +742,7 @@ namespace ClueDetail.Features.Host.GameChat
                 try
                 {
                     RememberScan(__instance, player, id);
+                    NoteCorpseScan(__instance, player, id);
                 }
                 catch (global::System.Exception ex)
                 {

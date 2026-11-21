@@ -149,3 +149,51 @@
 | `cd_dt_trap reset` | 全部解除、清全局 CD、熊恢复普通 |
 
 别名：`cddttrap`。
+
+## 10. 黑幕可见红眼熊（2026-11 追加）
+
+- 只有 `state.Armed == true` 的小熊会对 `EPlayerColor.Dark` 可见；未武装时黑幕看不到。
+- 黑幕收到的 `S_SPAWN_DEVICE` 里 `StateList[0]=2`（红眼）、`StateList[1]=0`：没有假主人、没有按 E、不可操作。
+- 黑幕**不发图钉**；图钉仍然只表示“黑可以破坏”。
+- 黑幕死亡、陷阱失效/触发/解除、角色变化、离开 Survive、热关闭都会同步移除。
+- 实现：`Logic.SyncVisibility` / `ShouldSee`；`FinishArm`、`Invalidate`、`TryTrigger` 都会同步。
+
+## 11. 回放磁带（2026-11 追加，默认只开服务端部分）
+
+### 当前原版行为
+
+- `Player.OnDamaged` 只把 `S_RECORD_REPLAY` 发给**凶手**；陷阱死亡直接 `OnDead`，不经过它。
+- `OnDeadMurder` 会把 `black.RecordTime` 写进 `CorpseMeta.RecordTime`；陷阱死亡如果不清零，会拿到上一次刀杀的旧时间，导致串带。
+- `TrialManager.StartDetective` 只对 `RecordTime > 0` 的尸体向凶手索取磁带。
+- 客户端收到 `S_DEADLY_TRICK` 会录 `DeadlyTrickShot`；小熊的 `ModifyShot` 只在黑的磁带里。
+- 原版 `RecordManager.BeginTape` 把磁带第一条 Spawn 当“黑”并 `ChangeSilhouette(true)`：死者磁带会让死者变黑影。
+
+### 本模块方案
+
+- 陷阱死亡时先把黑 `RecordTime` 清零，避免串带；再按配置录：
+  - **破坏磁带**（黑，武装时）：默认开；
+  - **死者死亡磁带**（死者，死亡触发时）：默认关，需要客户端 `[ClueTrapReplay] Enabled=true` 才能无黑影；
+  - **同时刻黑镜头**（黑，死亡触发时，key+1）：默认开，用于揭示黑的位置。
+- 调查阶段在原生索取之后，向对应客户端额外发 `S_REQUEST_TAPE`；磁带按 `RecordTime` 与正常刀杀一起排序播放。
+- 死者磁带的 `S_TAPE.TapeCount` 被写成魔数 `ReplaySentinel.TapeMarker`；客户端 `ClueTrapReplay` 据此只对这条磁带撤销黑影。
+- **HideAndSeek 兼容**：`ReplayMode=Auto` 时通过反射检测 `HideAndSeek.Core.ModeRuntime.Bypass` / `Diagnostics.IsLoaded("EndReplay")` / `ReplayFeature.PlayOnEnd`；HS EndReplay 激活时完全跳过本模块的磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。
+- **原生无遮罩**：没有可靠的纯原版办法。原版 `BeginTape` 无条件给第一条 Spawn 上黑影；要保留死者 POV 就只能靠客户端补丁。当前用 `TapeCount` 魔数 + `ClueTrapReplay`（默认关）实现；不装客户端的观看者仍会看到死者黑影。
+
+### 配置
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `ReplayTape` | true | 服务端是否补磁带 |
+| `ReplayVictimTape` | false | 是否录死者死亡磁带（需客户端 ClueTrapReplay） |
+| `ReplayBlackShot` | true | 是否录同时刻黑镜头 |
+| `ReplayMode` | `Auto` | `Auto` / `Off` / `ForceVanilla` |
+
+## 12. 会议死亡信息（2026-11 追加）
+
+- 在 `GameChat` 会议开局个人线索报告的**最末尾**追加 `【死亡信息】`。
+- 收件人：活着的玩家只列**自己扫描过**的尸体；死者/旁观者列全部。
+- 内容：`死者昵称在[时间]于[房间]死于[死因]。`
+- 时间：`Corpse.GetDisplayTime`——已报告为精确，未报告为 `开始 ~ 结束` 模糊区间。
+- 死因：`Player.OnDead` Prefix 在字段被清前记录（溺水/魔法/黑洞/刀伤）；项圈、审判处决等非四类标 `其他`。
+- 开关：`[GameChat] DeathSummary`（默认 true）。
+- 扫描记录来自 `DeviceManager.Scan` 的 Postfix；换局清空。

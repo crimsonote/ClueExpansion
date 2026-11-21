@@ -47,6 +47,11 @@ namespace ClueDetail.Features.Host.DTTrap
         public static ConfigEntry<string> ClueAnchor { get; private set; }
         public static ConfigEntry<bool> MarkMap { get; private set; }
 
+        public static ConfigEntry<bool> ReplayTape { get; private set; }
+        public static ConfigEntry<bool> ReplayVictimTape { get; private set; }
+        public static ConfigEntry<bool> ReplayBlackShot { get; private set; }
+        public static ConfigEntry<string> ReplayMode { get; private set; }
+
         public static void Bind(ConfigFile config, string section)
         {
             EnablePond = config.Bind(section, "EnablePond", true, "是否启用花园水池的小熊破坏点。");
@@ -109,6 +114,39 @@ namespace ClueDetail.Features.Host.DTTrap
                 true,
                 "是否为黑发送“这里可以破坏”的地图图钉与平板条目。\n" +
                 "图钉只在可破坏时出现，武装完成/冷却中/出刀次数不足时消失。");
+
+            ReplayTape = config.Bind(
+                section,
+                "ReplayTape",
+                true,
+                "是否为本功能的破坏/死亡补回放磁带（服务端）。\n" +
+                "默认 Auto 模式下，若捉迷藏 EndReplay 回放处于激活状态会自动跳过，避免冲突。");
+
+            ReplayVictimTape = config.Bind(
+                section,
+                "ReplayVictimTape",
+                false,
+                "是否让死者客户端录一段“死亡现场”磁带。\n" +
+                "⚠ 原版回放会把磁带录制者当成黑影；要消除死者的黑影，需要客户端同时启用「ClueTrapReplay」。\n" +
+                "默认关闭，避免未启用客户端补丁时看到死者黑影。");
+
+            ReplayBlackShot = config.Bind(
+                section,
+                "ReplayBlackShot",
+                true,
+                "是否在死亡时额外录一段“与此同时黑在哪里”的磁带，排在死亡磁带之后。\n" +
+                "用于在回放里揭示黑的位置；黑本来就会以黑影显示。");
+
+            ReplayMode = config.Bind(
+                section,
+                "ReplayMode",
+                "Auto",
+                new ConfigDescription(
+                    "回放磁带模式：\n" +
+                    "Auto = 默认；若捉迷藏 EndReplay 回放激活则跳过，否则使用香草回放磁带。\n" +
+                    "Off = 不补任何磁带（仍会把黑 RecordTime 清零，避免串带）。\n" +
+                    "ForceVanilla = 即使捉迷藏回放激活也强制发送（可能冲突，慎用）。",
+                    new AcceptableValueList<string>("Auto", "Off", "ForceVanilla")));
         }
 
         // ══════════════════ 生命周期 ══════════════════
@@ -249,6 +287,28 @@ namespace ClueDetail.Features.Host.DTTrap
         }
 
         internal static bool MarkMapValue => MarkMap == null || MarkMap.Value;
+
+        internal static bool ReplayTapeValue => ReplayTape == null || ReplayTape.Value;
+        internal static bool ReplayVictimTapeValue => ReplayVictimTape != null && ReplayVictimTape.Value;
+        internal static bool ReplayBlackShotValue => ReplayBlackShot == null || ReplayBlackShot.Value;
+
+        internal static bool ReplayModeOff
+        {
+            get
+            {
+                string v = ReplayMode != null ? ReplayMode.Value : null;
+                return string.Equals(v, "Off", global::System.StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        internal static bool ReplayModeForce
+        {
+            get
+            {
+                string v = ReplayMode != null ? ReplayMode.Value : null;
+                return string.Equals(v, "ForceVanilla", global::System.StringComparison.OrdinalIgnoreCase);
+            }
+        }
 
         // ══════════════════ 常量 ══════════════════
 
