@@ -22,7 +22,7 @@ namespace ClueDetail.Features.Host.DTTrap
         "黑按 E 完成 3 秒破坏后，设施进入陷阱状态，并在设施的可搜索部件上留下“黑 切断了电力”线索。" +
         "白 / 黑幕第一个完成水池、最后一个完成法阵，或从激活的黑洞任一端传送时死亡并触发 DT 藏尸；黑永不死亡。" +
         "破坏期间会调整任务链优先级、控制黑洞激活；任何藏尸事件都会立即让对应破坏失效，" +
-        "并停止为小熊分配假主人、图钉与读条资格。" +
+        "并停止为小熊分配假主人、图钉与读条资格。解除需 2 秒读条，武装后 1.5 秒内不会开始解除。" +
         "小熊只对黑可见，黑靠近才能操作；地图图钉只在“可以破坏”时出现。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
@@ -43,6 +43,8 @@ namespace ClueDetail.Features.Host.DTTrap
 
         public static ConfigEntry<float> BreakSeconds { get; private set; }
         public static ConfigEntry<int> ArmCooldownSeconds { get; private set; }
+        public static ConfigEntry<float> DisarmCooldownSeconds { get; private set; }
+        public static ConfigEntry<float> DisarmSeconds { get; private set; }
         public static ConfigEntry<float> InteractRadius { get; private set; }
         public static ConfigEntry<string> BlackMode { get; private set; }
         public static ConfigEntry<string> ClueAnchor { get; private set; }
@@ -264,6 +266,24 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 int v = ArmCooldownSeconds != null ? ArmCooldownSeconds.Value : 30;
                 return v < 0 ? 0 : v;
+            }
+        }
+
+        internal static float DisarmCooldownValue
+        {
+            get
+            {
+                float v = DisarmCooldownSeconds != null ? DisarmCooldownSeconds.Value : 1.5f;
+                return v < 0f ? 0f : v;
+            }
+        }
+
+        internal static float DisarmSecondsValue
+        {
+            get
+            {
+                float v = DisarmSeconds != null ? DisarmSeconds.Value : 2f;
+                return v < 0.5f ? 0.5f : v;
             }
         }
 

@@ -76,6 +76,38 @@ namespace ClueDetail.Features.Host.GameChat
             }
 
             DeathCauses[victim.PublicInfo.PlayerId] = cause;
+            global::ClueDetail.Core.Log.Info(
+                $"死亡信息：记录 #{victim.PublicInfo.PlayerId} type={type} → {cause}" +
+                $"（pond={victim.DeathPondStageId}/{victim.DeathPondPos != null}，" +
+                $"occult={victim.DeathOccultStageId}，warp={victim.DeathWarp != null}）。");
+        }
+
+        /// <summary>
+        /// 清空所有玩家的死亡藏尸标记。新一局开始时调用，避免上一局/上一个陷阱的
+        /// DeathPond* 残留把当前黑洞死亡误判成溺水。
+        /// </summary>
+        internal static void ClearDeathMarkers()
+        {
+            var room = ServerGameRoom.Instance;
+            if (room == null || room.Players == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < room.Players.Count; i++)
+            {
+                ServerGamePlayer p = room.Players[i];
+                if (p == null)
+                {
+                    continue;
+                }
+
+                p.DeathPondPos = null;
+                p.DeathPondStageId = 0;
+                p.DeathPondSplashBit = 0;
+                p.DeathOccultStageId = 0;
+                p.DeathWarp = null;
+            }
         }
 
         /// <summary>会议报告末尾的死亡信息行。返回 0 条时调用方不发消息。</summary>

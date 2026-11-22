@@ -1026,7 +1026,15 @@ namespace ClueDetail.Features.Host.DTTrap
 
             if (state.Armed)
             {
-                Invalidate(state.Kind, "黑解除");
+                float remain = state.ArmedAt + DTTrapFeature.DisarmCooldownValue - Now;
+                if (remain > 0f)
+                {
+                    global::ClueDetail.Core.Log.Info(
+                        $"DT陷阱[{KindName(state.Kind)}] 解除保护中，剩余 {remain:F1} 秒。");
+                    return;
+                }
+
+                TryStartDisarm(device, state, player);
                 return;
             }
 
@@ -1055,11 +1063,67 @@ namespace ClueDetail.Features.Host.DTTrap
 
             state.SessionPid = pid;
             state.SessionStartAt = Now;
+            state.SessionMode = TrapSessionMode.Break;
             state.LastBar = bar;
             ScheduleBar(device, state, pid);
 
             global::ClueDetail.Core.Log.Info(
                 $"DT陷阱[{KindName(state.Kind)}] #{pid} 开始破坏（已有进度 {state.BaseProgress * 100f:F0}%）。");
+        }
+
+        private static void TryStartDisarm(TrapDevice device, TrapState state, ServerGamePlayer player)
+        {
+            if (!CanDisarm(device, state, player))
+            {
+                return;
+            }
+
+            int pid = player.PublicInfo.PlayerId;
+            if (state.SessionPid != 0)
+            {
+                return;
+            }
+
+            int bar = ToBar(state.BaseProgress);
+            if (!BreakBar.Begin(player, DTTrapFeature.BarItemId, bar))
+            {
+                global::ClueDetail.Core.Log.Warn($"DT陷阱[{KindName(state.Kind)}] #{pid} 解除进度条挂载失败。");
+                return;
+            }
+
+            state.SessionPid = pid;
+            state.SessionStartAt = Now;
+            state.SessionMode = TrapSessionMode.Disarm;
+            state.LastBar = bar;
+            ScheduleBar(device, state, pid);
+
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱[{KindName(state.Kind)}] #{pid} 开始解除（已有进度 {state.BaseProgress * 100f:F0}%）。");
+        }
+
+        private static bool CanDisarm(TrapDevice device, TrapState state, ServerGamePlayer player)
+        {
+            if (device == null || state == null || player == null || player.PublicInfo == null)
+            {
+                return false;
+            }
+
+            if (!IsAliveBlack(player) || !state.Armed)
+            {
+                return false;
+            }
+
+            if (DistSq(player, device) > DTTrapFeature.EnterRadiusSq)
+            {
+                return false;
+            }
+
+            if (HasHiddenCorpse(state.Kind) || state.SessionPid != 0)
+            {
+                return false;
+            }
+
+            return Now >= state.ArmedAt + DTTrapFeature.DisarmCooldownValue;
         }
 
         private static bool CanArm(TrapDevice device, TrapState state, ServerGamePlayer player)
@@ -1129,7 +1193,15 @@ namespace ClueDetail.Features.Host.DTTrap
                 float progress = ProgressOf(state, pid);
                 if (progress >= 1f)
                 {
-                    FinishArm(device, state, p);
+                    if (state.SessionMode == TrapSessionMode.Disarm)
+                    {
+                        FinishDisarm(state, p);
+                    }
+                    else
+                    {
+                        FinishArm(device, state, p);
+                    }
+
                     return;
                 }
 
@@ -1146,7 +1218,17 @@ namespace ClueDetail.Features.Host.DTTrap
 
         private static bool CanOperate(ServerGamePlayer p, TrapDevice device, TrapState state)
         {
-            if (!IsAliveBlack(p) || state.Armed || state.SessionPid != p.PublicInfo.PlayerId)
+            if (!IsAliveBlack(p) || state.SessionPid != p.PublicInfo.PlayerId)
+            {
+                return false;
+            }
+
+            if (state.SessionMode == TrapSessionMode.Break && state.Armed)
+            {
+                return false;
+            }
+
+            if (state.SessionMode == TrapSessionMode.Disarm && !state.Armed)
             {
                 return false;
             }
@@ -1172,7 +1254,10 @@ namespace ClueDetail.Features.Host.DTTrap
                 return state.BaseProgress;
             }
 
-            float progress = state.BaseProgress + elapsed / DTTrapFeature.BreakSecondsValue;
+            float seconds = state.SessionMode == TrapSessionMode.Disarm
+                ? DTTrapFeature.DisarmSecondsValue
+                : DTTrapFeature.BreakSecondsValue;
+            float progress = state.BaseProgress + elapsed / seconds;
             return progress > 1f ? 1f : progress;
         }
 
@@ -1207,6 +1292,7 @@ namespace ClueDetail.Features.Host.DTTrap
 
             state.SessionPid = 0;
             state.SessionStartAt = 0f;
+            state.SessionMode = TrapSessionMode.None;
             state.LastBar = -1;
             BreakBar.End(pid);
         }
@@ -1219,6 +1305,23 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             AbortSession(state, state.SessionPid);
+        }
+
+        private static void FinishDisarm(TrapState state, ServerGamePlayer player)
+        {
+            int pid = player != null && player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
+            if (pid != 0)
+            {
+                AbortSession(state, pid);
+            }
+
+            state.BaseProgress = 0f;
+            state.SessionMode = TrapSessionMode.None;
+            state.ArmedAt = 0f;
+
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱[{KindName(state.Kind)}] #{pid} 解除完成。");
+            Invalidate(state.Kind, "黑解除");
         }
 
         private static void FinishArm(TrapDevice device, TrapState state, ServerGamePlayer player)
@@ -1238,6 +1341,8 @@ namespace ClueDetail.Features.Host.DTTrap
             state.BaseProgress = 0f;
             state.Armed = true;
             state.Broken = true;
+            state.SessionMode = TrapSessionMode.None;
+            state.ArmedAt = Now;
             // 武装完成即开始 10 秒强制计时：即使对应任务一次都没完成，10 秒后的
             // 下一次队列分配也会被强行提到同类型任务。未死亡完成会在此基础上续期。
             state.PendingForceAt = state.Kind == TrapKind.Warp ? 0 : NowInt + 10;

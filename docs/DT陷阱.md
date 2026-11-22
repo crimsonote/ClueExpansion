@@ -70,6 +70,9 @@
 | `Block` | 只阻止**武装后新开始**的水池钓鱼、法阵蜡烛交互、黑洞传送；已开始的操作完全不干预；不死亡、不扣刀 |
 | `Cancel` | 黑完成/传送时取消这次破坏（小熊重置、撤图钉）；不死亡、不扣刀；操作照常；破坏线索保留 |
 
+- 武装完成后 `DisarmCooldownSeconds`（默认 1.5 秒）内再按 E 不会开始解除。
+- 保护窗结束后，解除本身需要跑 `DisarmSeconds`（默认 2 秒）进度条；中途离开会保留进度。
+
 ## 5. 任务链
 
 ### 水池 / 法阵
@@ -101,6 +104,8 @@
 | `PosWarpX/Y` | 8962 / 3459 | 黑洞熊坐标（实机复核） |
 | `BreakSeconds` | 3 | 破坏读条 |
 | `ArmCooldownSeconds` | 30 | 全局武装 CD |
+| `DisarmCooldownSeconds` | 1.5 | 武装完成后的解除保护窗 |
+| `DisarmSeconds` | 2 | 解除读条时长（与 ArmCooldownSeconds 独立） |
 | `InteractRadius` | 120 | 假主人进入半径 |
 | `BlackMode` | `Keep` | `Keep` / `Block` / `Cancel` |
 | `ClueAnchor` | `Nearest` | `Nearest` / `First` |
@@ -203,4 +208,6 @@
 - 时间：`Corpse.GetDisplayTime`——已报告为精确，未报告为 `开始 ~ 结束` 模糊区间。
 - 死因：`Player.OnDead` Prefix 在字段被清前记录（溺水/魔法/黑洞/刀伤）；项圈、审判处决等非四类标 `其他`。
 - 开关：`[GameChat] DeathSummary`（默认 true）。
+- 新一局进入 `Survive` 时清空所有玩家的 `DeathPond*` / `DeathOccultStageId` / `DeathWarp` 和死因缓存，避免电脑室黑洞死亡被旧溺水标记污染。
+- `NoteDeath` 会记录一条诊断日志：`pid / type / pond / occult / warp`。
 - 扫描记录来自 `DeviceManager.Scan` 的 Postfix；换局清空。

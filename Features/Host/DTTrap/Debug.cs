@@ -51,7 +51,11 @@ namespace ClueDetail.Features.Host.DTTrap
                   .Append("，藏尸=").Append(Logic.HasHiddenCorpse(state.Kind) ? "有" : "无")
                   .Append("，待强制=").Append(state.PendingForceAt > 0
                       ? (state.PendingForceAt - Logic.NowInt) + " 秒"
-                      : "无");
+                      : "无")
+                  .Append("，解除保护=").Append(state.Armed
+                      ? global::System.Math.Max(0f, state.ArmedAt + DisarmCooldownValue - Logic.Now).ToString("F1") + " 秒"
+                      : "-")
+                  .Append("，读条=").Append(state.SessionMode.ToString());
             }
 
             ServerWarp science = Logic.FindWarpScience();
@@ -101,6 +105,10 @@ namespace ClueDetail.Features.Host.DTTrap
             state.Armed = true;
             state.Broken = true;
             state.BaseProgress = 0f;
+            state.SessionPid = 0;
+            state.SessionStartAt = 0f;
+            state.SessionMode = TrapSessionMode.None;
+            state.ArmedAt = Logic.Now;
             state.PendingForceAt = kind == TrapKind.Warp ? 0 : Logic.NowInt + 10;
             state.PreArmFishingPid = 0;
             state.PreArmFishingDeviceId = 0;

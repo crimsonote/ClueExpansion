@@ -189,8 +189,16 @@ namespace ClueDetail.Features.Host.ClueShare
                 return;
             }
 
-            SendPartnerClues(black, mastermind.PublicInfo.PlayerId);
-            SendPartnerClues(mastermind, black.PublicInfo.PlayerId);
+            // 死者可以继续搜索/接收，但死者自己的线索不再纳入互通。
+            if (CanBeSource(black))
+            {
+                SendPartnerClues(mastermind, black.PublicInfo.PlayerId);
+            }
+
+            if (CanBeSource(mastermind))
+            {
+                SendPartnerClues(black, mastermind.PublicInfo.PlayerId);
+            }
         }
 
         private static void SendPartnerClues(ServerGamePlayer receiver, int partnerId)
@@ -272,6 +280,12 @@ namespace ClueDetail.Features.Host.ClueShare
                 return;
             }
 
+            // 死者的搜索只留本地：不能作为互通来源。
+            if (!CanBeSource(player))
+            {
+                return;
+            }
+
             ServerGamePlayer partner = FindPartner(player);
             if (partner == null || partner.Session == null)
             {
@@ -318,6 +332,15 @@ namespace ClueDetail.Features.Host.ClueShare
             ClueDetail.Features.Host.GameChat.GameChatFeature.RememberShared(partner, deviceId);
             global::ClueDetail.Core.Log.Info(
                 $"线索互通：扫描同步 {message.InfoList.Count} 条（{player.Name} → {partner.Name}，设备 {deviceId}）。");
+        }
+
+        private static bool CanBeSource(ServerGamePlayer player)
+        {
+            return player != null
+                   && player.PublicInfo != null
+                   && player.IsAlive
+                   && !player.IsSpectator
+                   && !player.PublicInfo.IsGhost;
         }
 
         private static ServerGamePlayer FindPartner(ServerGamePlayer self)

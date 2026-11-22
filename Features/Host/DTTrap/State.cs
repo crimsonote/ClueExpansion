@@ -10,6 +10,14 @@ namespace ClueDetail.Features.Host.DTTrap
         Warp = 2,
     }
 
+    /// <summary>当前读条是破坏还是解除。</summary>
+    internal enum TrapSessionMode
+    {
+        None = 0,
+        Break = 1,
+        Disarm = 2,
+    }
+
     /// <summary>一个陷阱点的运行期状态。</summary>
     internal sealed class TrapState
     {
@@ -32,6 +40,12 @@ namespace ClueDetail.Features.Host.DTTrap
 
         /// <summary>当前读条会话的开始时刻（SurviveTime 秒）。</summary>
         public float SessionStartAt;
+
+        /// <summary>当前读条会话的类型（破坏 / 解除）。</summary>
+        public TrapSessionMode SessionMode;
+
+        /// <summary>武装完成时刻（SurviveTime 秒），用于解除保护窗。</summary>
+        public float ArmedAt;
 
         /// <summary>上次下发的进度条刻度。</summary>
         public int LastBar = -1;
@@ -188,6 +202,8 @@ namespace ClueDetail.Features.Host.DTTrap
             state.BaseProgress = 0f;
             state.SessionPid = 0;
             state.SessionStartAt = 0f;
+            state.SessionMode = TrapSessionMode.None;
+            state.ArmedAt = 0f;
             state.LastBar = -1;
             state.Faked.Clear();
             state.LastResend.Clear();

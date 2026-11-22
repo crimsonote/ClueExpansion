@@ -13,7 +13,8 @@ namespace ClueDetail.Features.Host.ClueShare
     /// </remarks>
     [PatchFeature(
         "ClueShare",
-        "调查阶段让黑与黑幕互通线索（1=仅开局线索，2=搜索线索也互通；尸体与刀架不同步）。",
+        "调查阶段让黑与黑幕互通线索（1=仅开局线索，2=搜索线索也互通；尸体与刀架不同步；" +
+        "死者仍可搜索，但死者不再作为互通来源）。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
     internal partial class ClueShareFeature
