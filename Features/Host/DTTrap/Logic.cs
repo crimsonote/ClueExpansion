@@ -1686,14 +1686,18 @@ namespace ClueDetail.Features.Host.DTTrap
         internal static void OnTrapKilled(TrapKind kind)
         {
             var black = FindBlackPlayer();
+            int before = black != null ? black.RemainKill : -1;
+
+            // 用原版自己的消耗入口：除了 RemainKill--，还会正确处理 CanAttack / 武器冷却。
+            // 不能只改 RemainKill：5 人局初始 1 刀时，部分路径会留下“刀数 1、仍可出刀”的不一致。
             if (black != null)
             {
-                int remain = black.RemainKill;
-                if (remain > 0)
-                {
-                    black.RemainKill = remain - 1;
-                }
+                black.ConsumeKillAndRearm();
             }
+
+            int after = black != null ? black.RemainKill : -1;
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱：消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}。");
 
             SyncPins();
 
