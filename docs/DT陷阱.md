@@ -206,8 +206,8 @@
 - 收件人：活着的玩家只列**自己扫描过**的尸体；死者/旁观者列全部。
 - 内容：`死者昵称在[时间]于[房间]死于[死因]。`
 - 时间：`Corpse.GetDisplayTime`——已报告为精确，未报告为 `开始 ~ 结束` 模糊区间。
-- 死因：`Player.OnDead` Prefix 在字段被清前记录（溺水/魔法/黑洞/刀伤）；项圈、审判处决等非四类标 `其他`。
+- 死因：默认按直接死亡事件判定。普通刀杀和黑自己的 Q 处决都记 `刀伤`；只有 DTTrap 机关在 `OnDead` 前写一次性提示（溺水/魔法/黑洞）。尸体被搬进水池/法阵不会改变死因。项圈、审判处决等非 Murder 标 `其他`。
 - 开关：`[GameChat] DeathSummary`（默认 true）。
-- 新一局进入 `Survive` 时清空所有玩家的 `DeathPond*` / `DeathOccultStageId` / `DeathWarp` 和死因缓存，避免电脑室黑洞死亡被旧溺水标记污染。
-- `NoteDeath` 会记录一条诊断日志：`pid / type / pond / occult / warp`。
+- 新一局进入 `Survive` 时清空死因缓存和待定机关提示；死因不再读取 `DeathPond*` / `DeathOccultStageId` / `DeathWarp` 这些藏尸字段。
+- `NoteDeath` 会记录一条诊断日志：`pid / type / cause / 是否机关提示`。
 - 扫描记录来自 `DeviceManager.Scan` 的 Postfix；换局清空。

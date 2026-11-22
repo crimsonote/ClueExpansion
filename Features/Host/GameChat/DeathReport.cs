@@ -45,7 +45,7 @@ namespace ClueDetail.Features.Host.GameChat
             set.Add(pid);
         }
 
-        /// <summary>Player.OnDead Prefix：在死亡字段被清理前记下死因。</summary>
+        /// <summary>Player.OnDead Prefix：按死亡事件源记录直接死因。</summary>
         internal static void NoteDeath(ServerGamePlayer victim, EDeathType type)
         {
             if (victim == null || victim.PublicInfo == null)
@@ -53,61 +53,25 @@ namespace ClueDetail.Features.Host.GameChat
                 return;
             }
 
+            int pid = victim.PublicInfo.PlayerId;
             string cause;
+            string hint = null;
             if (type != EDeathType.Murder)
             {
                 cause = "其他";
             }
-            else if (victim.DeathPondPos != null || victim.DeathPondStageId != 0)
-            {
-                cause = "溺水";
-            }
-            else if (victim.DeathOccultStageId != 0)
-            {
-                cause = "魔法";
-            }
-            else if (victim.DeathWarp != null)
-            {
-                cause = "黑洞";
-            }
             else
             {
-                cause = "刀伤";
+                // 只有 DTTrap 等真正的机关在 OnDead 前写提示；普通刀杀、黑自己的
+                // Q 处决都不写，按刀伤处理。绝不从 DeathPond* 等藏尸字段推死因。
+                hint = DeathCauseHint.Consume(pid);
+                cause = hint ?? "刀伤";
             }
 
-            DeathCauses[victim.PublicInfo.PlayerId] = cause;
+            DeathCauses[pid] = cause;
             global::ClueDetail.Core.Log.Info(
-                $"死亡信息：记录 #{victim.PublicInfo.PlayerId} type={type} → {cause}" +
-                $"（pond={victim.DeathPondStageId}/{victim.DeathPondPos != null}，" +
-                $"occult={victim.DeathOccultStageId}，warp={victim.DeathWarp != null}）。");
-        }
-
-        /// <summary>
-        /// 清空所有玩家的死亡藏尸标记。新一局开始时调用，避免上一局/上一个陷阱的
-        /// DeathPond* 残留把当前黑洞死亡误判成溺水。
-        /// </summary>
-        internal static void ClearDeathMarkers()
-        {
-            var room = ServerGameRoom.Instance;
-            if (room == null || room.Players == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < room.Players.Count; i++)
-            {
-                ServerGamePlayer p = room.Players[i];
-                if (p == null)
-                {
-                    continue;
-                }
-
-                p.DeathPondPos = null;
-                p.DeathPondStageId = 0;
-                p.DeathPondSplashBit = 0;
-                p.DeathOccultStageId = 0;
-                p.DeathWarp = null;
-            }
+                $"死亡信息：记录 #{pid} type={type} → {cause}" +
+                (hint != null ? "（机关提示）" : "（默认/刀杀）") + "。");
         }
 
         /// <summary>会议报告末尾的死亡信息行。返回 0 条时调用方不发消息。</summary>
@@ -193,6 +157,7 @@ namespace ClueDetail.Features.Host.GameChat
         {
             CorpseScanned.Clear();
             DeathCauses.Clear();
+            DeathCauseHint.Clear();
         }
 
         /// <summary>Player.OnDead 的 Prefix：只记录，不改变行为。</summary>

@@ -33,10 +33,6 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            // 只保留当前陷阱的死因标记：上一局/另一个陷阱的 DeathPond* 残留会让
-            // DeathReport 把电脑室黑洞死亡误判成“溺水”。
-            ClearDeathMarkers(victim);
-
             switch (kind)
             {
                 case TrapKind.Pond:
@@ -49,20 +45,6 @@ namespace ClueDetail.Features.Host.DTTrap
                     TriggerWarp(victim, warp, killer);
                     break;
             }
-        }
-
-        private static void ClearDeathMarkers(ServerGamePlayer victim)
-        {
-            if (victim == null)
-            {
-                return;
-            }
-
-            victim.DeathPondPos = null;
-            victim.DeathPondStageId = 0;
-            victim.DeathPondSplashBit = 0;
-            victim.DeathOccultStageId = 0;
-            victim.DeathWarp = null;
         }
 
         private static void TriggerPond(
@@ -100,6 +82,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 victim.DeathPondPos = new PosInfo { X = edge.NearestX, Y = edge.NearestY };
                 victim.DeathPondStageId = stage.ID;
                 victim.DeathPondSplashBit = 1 << (int)edge.Edge;
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "溺水");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Pond);
             });
@@ -135,6 +118,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 }
 
                 victim.DeathOccultStageId = stage.ID;
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "魔法");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Occult);
                 MissionBridge.ArmSummonCandles();
@@ -172,6 +156,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 }
 
                 victim.DeathWarp = hide;
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "黑洞");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Warp);
             });

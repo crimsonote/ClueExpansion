@@ -290,7 +290,6 @@ namespace ClueDetail.Features.Host.GameChat
                     else if (state == EGameState.Survive)
                     {
                         Clear();          // 新一局也从零开始，避免跨局残留
-                        ClearDeathMarkers();
                     }
                 }
                 catch (global::System.Exception ex)
