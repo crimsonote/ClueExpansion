@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Reflection;
 using ClueDetail.Core;
 using HarmonyLib;
@@ -28,7 +29,7 @@ namespace ClueDetail.Features.Host.DTTrap
         private static int _blackPid;
         private static bool _requested;
         private static bool _setterWarned;
-        private static int _lastKey;
+        private static readonly HashSet<int> UsedKeys = new HashSet<int>();
         private static bool _deathSeen;
         private static bool _hsForceWarned;
 
@@ -57,7 +58,7 @@ namespace ClueDetail.Features.Host.DTTrap
             _requested = false;
             _deathSeen = false;
             _hsForceWarned = false;
-            _lastKey = 0;
+            UsedKeys.Clear();
         }
 
         /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带。</summary>
@@ -319,27 +320,41 @@ namespace ClueDetail.Features.Host.DTTrap
 
         private static int NextKey(int avoid)
         {
-            // 不能只做 key==avoid 的局部避让：avoid 可能大于 NowInt，下一次会退回
-            // NowInt，导致死者的 key 反而大于黑镜头。这里保证本轮 DTTrap 的 key
-            // 单调递增，从而让播放顺序稳定为“破坏 → 死者 → 黑镜头”。
+            // 只在同一录制时刻内做顺序补位：优先使用当前 SurviveTime 作为 key，
+            // 被占用时向后找一个空位。这样死者/黑镜头同秒录制时仍是死者先，
+            // 但不会把整轮 DTTrap 的 key 单调推到未来，整体播放仍按时间顺序。
             int key = Logic.NowInt;
             if (key < 1)
             {
                 key = 1;
             }
 
-            if (_lastKey >= key)
+            while (UsedKeys.Contains(key) || (avoid != 0 && key <= avoid) || IsVanillaKey(key))
             {
-                key = _lastKey + 1;
+                key++;
             }
 
-            if (avoid != 0 && key <= avoid)
-            {
-                key = avoid + 1;
-            }
-
-            _lastKey = key;
+            UsedKeys.Add(key);
             return key;
+        }
+
+        private static bool IsVanillaKey(int key)
+        {
+            var room = ServerGameRoom.Instance;
+            if (room == null || room.CorpseMetas == null)
+            {
+                return false;
+            }
+
+            foreach (var pair in room.CorpseMetas)
+            {
+                if (pair.Value != null && pair.Value.RecordTime == key)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void SendRecord(ServerGamePlayer player, int key)
