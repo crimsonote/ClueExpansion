@@ -28,6 +28,7 @@ namespace ClueDetail.Features.Host.DTTrap
         private static int _blackPid;
         private static bool _requested;
         private static bool _setterWarned;
+        private static int _lastKey;
         private static bool _deathSeen;
         private static bool _hsForceWarned;
 
@@ -56,6 +57,7 @@ namespace ClueDetail.Features.Host.DTTrap
             _requested = false;
             _deathSeen = false;
             _hsForceWarned = false;
+            _lastKey = 0;
         }
 
         /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带。</summary>
@@ -317,17 +319,26 @@ namespace ClueDetail.Features.Host.DTTrap
 
         private static int NextKey(int avoid)
         {
+            // 不能只做 key==avoid 的局部避让：avoid 可能大于 NowInt，下一次会退回
+            // NowInt，导致死者的 key 反而大于黑镜头。这里保证本轮 DTTrap 的 key
+            // 单调递增，从而让播放顺序稳定为“破坏 → 死者 → 黑镜头”。
             int key = Logic.NowInt;
-            if (key <= 0)
+            if (key < 1)
             {
                 key = 1;
             }
 
-            if (avoid != 0 && key == avoid)
+            if (_lastKey >= key)
             {
-                key++;
+                key = _lastKey + 1;
             }
 
+            if (avoid != 0 && key <= avoid)
+            {
+                key = avoid + 1;
+            }
+
+            _lastKey = key;
             return key;
         }
 
