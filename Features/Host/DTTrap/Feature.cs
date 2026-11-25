@@ -96,7 +96,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 new ConfigDescription(
                     "黑触发陷阱时怎么处理：\n" +
                     "Keep = 黑正常完成/传送，不死亡、不扣刀；陷阱保持，水池/法阵进入 10 秒强制；黑洞等下一个人。\n" +
-                    "Block = 只阻止武装后新开始的水池钓鱼、法阵蜡烛交互、黑洞传送；已开始的操作完全不干预。\n" +
+                    "Block = 只阻止武装后新开始的水池钓鱼、法阵蜡烛交互、黑洞传送；已开始的操作不会被 Block 打断，但钓鱼完成仍会进入陷阱判定。\n" +
                     "Cancel = 黑完成/传送时取消这次破坏（小熊重置、撤图钉），不死亡；操作照常。\n" +
                     "三档都不会让黑死亡。",
                     new AcceptableValueList<string>("Keep", "Block", "Cancel")));

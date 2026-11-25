@@ -110,8 +110,6 @@ namespace ClueDetail.Features.Host.DTTrap
             state.SessionMode = TrapSessionMode.None;
             state.ArmedAt = Logic.Now;
             state.PendingForceAt = kind == TrapKind.Warp ? 0 : Logic.NowInt + 10;
-            state.PreArmFishingPid = 0;
-            state.PreArmFishingDeviceId = 0;
             Logic.SetSlot0(bear, 2);
             TrapStates.LastArmAt = Logic.NowInt;
 

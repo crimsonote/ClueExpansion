@@ -122,12 +122,11 @@ namespace ClueDetail.Features.Host.DTTrap
                 TrapState state = TrapStates.Pond;
                 if (state == null || !state.Armed || !Logic.IsPondFishing(__instance)) return true;
 
-                // Block：只拦武装之后新开始的钓鱼；武装前已开始的不干预。
+                // Block：只拦新开始的钓鱼（IsPlaying=true, IsSuccess=false）。
+                // 已经开始的钓鱼不会再发开始包，因此不会被这里打断。
                 if (BlackBehavior == BlackBehaviorKind.Block
                     && player.Color == EPlayerColor.Black
-                    && msg.IsPlaying && !msg.IsSuccess
-                    && !(state.PreArmFishingPid == player.PublicInfo.PlayerId
-                         && state.PreArmFishingDeviceId == __instance.ID))
+                    && msg.IsPlaying && !msg.IsSuccess)
                 {
                     global::ClueDetail.Core.Log.Info("DT陷阱[水池]：Block 模式阻止黑开始钓鱼。");
                     return false;

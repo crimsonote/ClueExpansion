@@ -414,8 +414,6 @@ namespace ClueDetail.Features.Host.DTTrap
             for (int i = 0; i < TrapStates.All.Length; i++)
             {
                 TrapStates.All[i].PendingForceAt = 0;
-                TrapStates.All[i].PreArmFishingPid = 0;
-                TrapStates.All[i].PreArmFishingDeviceId = 0;
             }
         }
 
@@ -439,7 +437,6 @@ namespace ClueDetail.Features.Host.DTTrap
             EnsureDevices();
             SyncVisibility();
             RefreshFakes();
-            MaintainPreArmFishing();
 
             var black = FindBlackPlayer();
             if (black == null || !black.IsAlive || black.RemainKill <= 0)
@@ -458,43 +455,6 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 MissionControl.RestoreWarpMission();
             }
-        }
-
-        private static void MaintainPreArmFishing()
-        {
-            TrapState state = TrapStates.Pond;
-            if (state.PreArmFishingPid == 0)
-            {
-                return;
-            }
-
-            var fishing = FindDeviceById(state.PreArmFishingDeviceId) as ServerFishing;
-            if (fishing == null || fishing.FishingPlayer == null
-                || fishing.FishingPlayer.PublicInfo == null
-                || fishing.FishingPlayer.PublicInfo.PlayerId != state.PreArmFishingPid)
-            {
-                state.PreArmFishingPid = 0;
-                state.PreArmFishingDeviceId = 0;
-            }
-        }
-
-        private static ServerDevice FindDeviceById(int id)
-        {
-            var dm = ServerDeviceManager.Instance;
-            if (dm == null || dm.Objects == null)
-            {
-                return null;
-            }
-
-            for (int i = 0; i < dm.Objects.Count; i++)
-            {
-                if (dm.Objects[i] != null && dm.Objects[i].ID == id)
-                {
-                    return dm.Objects[i];
-                }
-            }
-
-            return null;
         }
 
         // ══════════════════ 可见性 / 假主人 ══════════════════
@@ -1349,11 +1309,6 @@ namespace ClueDetail.Features.Host.DTTrap
             SetSlot0(device, 2);
             TrapStates.LastArmAt = NowInt;
 
-            if (state.Kind == TrapKind.Pond)
-            {
-                CapturePreArmFishing(state);
-            }
-
             ClueWriter.RecordSabotage(state.Kind);
             DTTrapReplay.OnArmed(player ?? FindBlackPlayer());
 
@@ -1368,21 +1323,6 @@ namespace ClueDetail.Features.Host.DTTrap
 
             global::ClueDetail.Core.Log.Info(
                 $"DT陷阱[{KindName(state.Kind)}] #{pid} 破坏完成（全局冷却 {DTTrapFeature.ArmCooldownValue} 秒）。");
-        }
-
-        private static void CapturePreArmFishing(TrapState state)
-        {
-            var list = FindPondFishingDevices();
-            for (int i = 0; i < list.Count; i++)
-            {
-                var f = list[i];
-                if (f.FishingPlayer != null && f.FishingPlayer.PublicInfo != null)
-                {
-                    state.PreArmFishingPid = f.FishingPlayer.PublicInfo.PlayerId;
-                    state.PreArmFishingDeviceId = f.ID;
-                    return;
-                }
-            }
         }
 
         // ══════════════════ 触发判定 ══════════════════
@@ -1404,16 +1344,6 @@ namespace ClueDetail.Features.Host.DTTrap
 
             if (!IsPondFishing(fishing))
             {
-                return TriggerResult.Kept;
-            }
-
-            if (state.PreArmFishingPid != 0 && player != null && player.PublicInfo != null
-                && state.PreArmFishingPid == player.PublicInfo.PlayerId
-                && state.PreArmFishingDeviceId == fishing.ID)
-            {
-                // 武装前已经开始的操作：功能完全不介入。
-                state.PreArmFishingPid = 0;
-                state.PreArmFishingDeviceId = 0;
                 return TriggerResult.Kept;
             }
 
@@ -1519,8 +1449,6 @@ namespace ClueDetail.Features.Host.DTTrap
             state.Armed = false;
             state.Broken = false;
             state.PendingForceAt = 0;
-            state.PreArmFishingPid = 0;
-            state.PreArmFishingDeviceId = 0;
             TrapDevice bear = FindDevice(state);
             if (bear != null)
             {
@@ -1589,8 +1517,6 @@ namespace ClueDetail.Features.Host.DTTrap
             state.BaseProgress = 0f;
             state.LastBar = -1;
             state.PendingForceAt = 0;
-            state.PreArmFishingPid = 0;
-            state.PreArmFishingDeviceId = 0;
 
             // 先清掉假主人记录，SetSlot0 才会把 StateList[1] 真正下发为 0。
             state.Faked.Clear();

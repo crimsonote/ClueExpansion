@@ -62,13 +62,6 @@ namespace ClueDetail.Features.Host.DTTrap
         /// </summary>
         public int PendingForceAt;
 
-        /// <summary>
-        /// 武装前已经在进行的钓鱼会话（只有水池需要）：玩家 id 与设备 id。
-        /// 用于保证功能不干预“武装前已开始”的操作。
-        /// </summary>
-        public int PreArmFishingPid;
-
-        public int PreArmFishingDeviceId;
     }
 
     /// <summary>三处陷阱的状态容器。</summary>
@@ -208,8 +201,6 @@ namespace ClueDetail.Features.Host.DTTrap
             state.Faked.Clear();
             state.LastResend.Clear();
             state.PendingForceAt = 0;
-            state.PreArmFishingPid = 0;
-            state.PreArmFishingDeviceId = 0;
         }
     }
 }
