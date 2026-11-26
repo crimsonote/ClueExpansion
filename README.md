@@ -115,6 +115,7 @@ pwsh -File deploy.ps1          # 复制到游戏（游戏需先退出）
 | `GameChat` | `/say` `/clue` `/who` `/help`（黑队 `/say 0`） |
 | `ClueShare` | 调查阶段黑 ↔ 黑幕线索互通（1 = 开局线索，2 = 搜索线索；死者只搜不互通） |
 | `ShadowSabotage` | 隐蔽破坏点（身份 / 时钟污染） |
+| `ClueAreaGuard` | 地图边缘 GetArea 越界兜底，避免尸体生成中断死亡流程 |
 | `ClueDTTrap` | 实验性：三处 DT 点小熊破坏陷阱（水池 / 法阵 / 黑洞） |
 | `ClueTrapReplay` | 客户端兜底：原生改写失败时跳过死者黑影（默认关） |
 | `ClueShootReminder` | 回放拍摄提醒（0.1.21 已删除回放系统，功能空转） |
