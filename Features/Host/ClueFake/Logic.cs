@@ -594,8 +594,8 @@ namespace ClueDetail.Features.Host.ClueFake
             // 匿名：黑 → 66613（WhoBlack），黑幕 → 11037（WhoMastermind）。
             // 判据按 AGENTS.md §4.9：Black = 黑（杀手）、Dark = 黑幕。
             int roleId = player.Color == EPlayerColor.Black
-                ? Define.BLACK_DESTROY_ID          // 66613
-                : Define.MASTERMIND_SABOTAGE_ID;   // 11037
+                ? ClueIds.BlackId          // 66613
+                : ClueIds.SabotageId;   // 11037
 
             int now = ServerTimeManager.Instance == null ? 0 : ServerTimeManager.Instance.SurviveTime;
             int limit = now / 30 * 30;             // 与原版 30 秒合并窗口同口径

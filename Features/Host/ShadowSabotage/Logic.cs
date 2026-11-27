@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using ClueDetail.Core;
+using System.Collections.Generic;
 using Protocol;
 using ServerDeviceManager = Server.Game.DeviceManager;
 using ServerGamePlayer = Server.Game.Player;
@@ -1629,7 +1630,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 {
                     var x = list[i];
                     if (x != null && !x.Destroyed && x.Time >= limitTime
-                        && x.PlayerId == Define.MASTERMIND_SABOTAGE_ID)
+                        && x.PlayerId == ClueIds.SabotageId)
                     {
                         exist = x;
                         break;
@@ -1640,7 +1641,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 {
                     var fresh = new PropositionInfo
                     {
-                        PlayerId = Define.MASTERMIND_SABOTAGE_ID,   // 11037 = 黑幕 + 切断电力
+                        PlayerId = ClueIds.SabotageId,   // 11037 = 黑幕 + 切断电力
                         Time = now,
                         RoomId = device.RoomID,
                     };

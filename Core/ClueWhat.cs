@@ -31,7 +31,7 @@ namespace ClueDetail.Core
         /// </summary>
         /// <remarks>
         /// <para>
-        /// 为什么要单独一个入口：11037（<c>Define.MASTERMIND_SABOTAGE_ID</c>）在 <see cref="TryResolve"/>
+        /// 为什么要单独一个入口：11037（<c>ClueIds.SabotageId</c>）在 <see cref="TryResolve"/>
         /// 里是**故意拒绝**的（⓪.1 守卫）—— 它不是一个"设备活动"，原版句式已经把它渲染成
         /// 「切断了电力」，若让文本走活动替换，会去贴该房间某台设备平时的活动（那是错的）。
         /// </para>
@@ -95,7 +95,7 @@ namespace ClueDetail.Core
                 return EWhatType.WNone;
             }
 
-            if (clue.Info.PlayerId == Define.MASTERMIND_SABOTAGE_ID)
+            if (clue.Info.PlayerId == ClueIds.SabotageId)
             {
                 return EWhatType.WFusebox;
             }
@@ -170,7 +170,7 @@ namespace ClueDetail.Core
             // 把它写成 `playerId = 11037`（0.1.18 :166397），也来自我们的隐蔽破坏点
             // （ShadowSabotage/Logic.cs:1216）。两者形状完全一致：PlayerId=11037、
             // **不带 WhatType、不带未知字段**（原版一直如此：0.1.17a/0.1.18 都用默认 WNone）。
-            // 0.1.18 对这一段渲染 GetRoleWhatKey(11037) → Define.WHAT_CUT_POWER =「切断了电力」
+            // 0.1.18 对这一段渲染 GetRoleWhatKey(11037) → ClueIds.WhatCutPowerKey =「切断了电力」
             // （:27517 / :27379 / 常量 :94591）；若不在最前面挡掉，②/③/④ 会把**该房间某台设备
             // 平时的活动**（例如「翻找了书架」）贴到"切断了电力"上 —— 那既不是旧版行为
             // （旧版这里读的是 clue.Info.WhatType，本就是 WNone），也不是现版语义。

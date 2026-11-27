@@ -203,12 +203,12 @@ namespace ClueDetail.Features.Host.GameChat
                 return Managers.GetText("WhoSomeone");     // 兼容旧数据（真值仍写着 0）
             }
 
-            if (Define.IsMastermindClueId(playerId))
+            if (ClueIds.IsMastermindClue(playerId))
             {
                 return Managers.GetText("WhoMastermind");
             }
 
-            if (playerId == Define.BLACK_DESTROY_ID || playerId == Define.MASTERMIND_DESTROY_ID)
+            if (playerId == ClueIds.BlackId || playerId == ClueIds.DestroyEvidenceId)
             {
                 return Managers.GetText("WhoBlack");
             }
@@ -260,15 +260,15 @@ namespace ClueDetail.Features.Host.GameChat
                 return ClueDetail.Features.Host.ClueFake.ClueFakeLogic.WhatNameOf(EWhatType.WChat);
             }
 
-            if (playerId == Define.MASTERMIND_SABOTAGE_ID)
+            if (playerId == ClueIds.SabotageId)
             {
-                return Managers.GetText(Define.WHAT_CUT_POWER);
+                return Managers.GetText(ClueIds.WhatCutPowerKey);
             }
 
             // DT 陷阱：黑 66613 + 字段 100 = WFusebox，渲染成“切断了电力”。
             if (playerId == 66613 && what == (int)EWhatType.WFusebox)
             {
-                return Managers.GetText(Define.WHAT_CUT_POWER);
+                return Managers.GetText(ClueIds.WhatCutPowerKey);
             }
 
             if (Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = playerId }))

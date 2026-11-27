@@ -122,17 +122,15 @@ namespace ClueDetail.Features.Host.RecordDetail
             /// <summary>与 <c>Device.RecordLastUsingPlayer</c>（:166393）的身份映射保持一致。</summary>
             private static int RoleClueId(GamePlayer player, Define.EWhatState state)
             {
-                switch (state)
+                if (state == Define.EWhatState.Anonymity)
                 {
-                    case Define.EWhatState.Anonymity:
-                        return 0;
-                    case Define.EWhatState.Mastermind:
-                        return 11037;
-                    case Define.EWhatState.Black:
-                        return 66613;
-                    default:
-                        return player.PublicInfo.PlayerId;
+                    return 0;
                 }
+
+                // 0.2.0 删了 Mastermind/Black：嫁祸角色由 ShadowSabotage 写入旁路，取到即消费。
+                int placeholderId = IdentityPlaceholder.CurrentId;
+                IdentityPlaceholder.CurrentId = 0;
+                return placeholderId != 0 ? placeholderId : player.PublicInfo.PlayerId;
             }
         }
 

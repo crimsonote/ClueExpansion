@@ -279,6 +279,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             [HarmonyPrefix]
             private static void Prefix(ref Define.EWhatState state)
             {
+                IdentityPlaceholder.CurrentId = 0;      // 每条线索重新判定，防串场
                 if (!FeatureLoader.Enabled<ShadowSabotageFeature>()) return;
                 if (state != Define.EWhatState.Normal)
                 {
@@ -306,13 +307,15 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 //    所以「某人」档改为**只靠出站改写**（Wire.cs 的 RewriteOutflow 按收件人匿名）：
                 //    真值保留真实 id，未装本模块的客户端照样收到 0。
                 //    Black / Mastermind 两档**必须**改真值 —— 那是「嫁祸给角色」，不是匿名。
+                // 0.2.0：EWhatState 只剩 Normal/Anonymity，不能再借 state 携带角色 ID。
+                // 改为写旁路，由 RecordDetail / ClueMerge 在方法执行期间读取并消费。
                 switch (PlaceholderValue)
                 {
                     case PollutionPlaceholder.Black:
-                        state = Define.EWhatState.Black;
+                        IdentityPlaceholder.CurrentId = ClueIds.BlackId;
                         break;
                     case PollutionPlaceholder.Mastermind:
-                        state = Define.EWhatState.Mastermind;
+                        IdentityPlaceholder.CurrentId = ClueIds.SabotageId;
                         break;
                     default:
                         return;                 // 某人：真值保持真实 id

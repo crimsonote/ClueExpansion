@@ -75,17 +75,16 @@ namespace ClueDetail.Features.Host.ClueMerge
                     // 不能用下面映射后的 playerId（那可能是 0 / 11037 / 66613）。
                     int realOwner = player.PublicInfo.PlayerId;
                     int playerId = player.PublicInfo.PlayerId;
-                    switch (state)
+                    // 0.2.0 删了 EWhatState.Mastermind/Black：嫁祸角色由 ShadowSabotage 写入旁路。
+                    int placeholderId = IdentityPlaceholder.CurrentId;
+                    IdentityPlaceholder.CurrentId = 0;      // 一次性消费
+                    if (state == Define.EWhatState.Anonymity)
                     {
-                        case Define.EWhatState.Anonymity:
-                            playerId = 0;
-                            break;
-                        case Define.EWhatState.Mastermind:
-                            playerId = 11037;
-                            break;
-                        case Define.EWhatState.Black:
-                            playerId = 66613;
-                            break;
+                        playerId = 0;
+                    }
+                    else if (placeholderId != 0)
+                    {
+                        playerId = placeholderId;
                     }
 
                     int surviveTime = tm.SurviveTime;
@@ -159,7 +158,7 @@ namespace ClueDetail.Features.Host.ClueMerge
 
                     player.Session.Send(new S_LEFT_CLUE
                     {
-                        RoleFace = state == Define.EWhatState.Mastermind || state == Define.EWhatState.Black,
+                        RoleFace = placeholderId != 0,
                     });
 
                     // 打标已在上面的「先打标、再广播」处完成（原来放在这里太晚，广播副本没有 101/103）。
