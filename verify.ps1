@@ -47,8 +47,12 @@ Write-Host "[4/4] 构建"
 Push-Location $PSScriptRoot
 try {
     $out = & dotnet build -c Release --nologo 2>&1 | Out-String
-    if ($out -match 'error|warning') {
-        $lines = ($out -split "`n") | Where-Object { $_ -match 'error|warning' }
+    # 只认形如 "...: error CSxxxx" / "...: warning CSxxxx" 的行与「N Warning(s)/Error(s)」（N>0）的汇总，
+    # 不能直接匹配 "warning|error" —— 否则 "0 Warning(s)" 也会被判失败。
+    $lines = ($out -split "`n") | Where-Object {
+        $_ -match ': (error|warning) [A-Z]+[0-9]+' -or $_ -match '^\s*[1-9][0-9]* (Warning|Error)\(s\)'
+    }
+    if ($lines.Count -gt 0) {
         $lines | Select-Object -First 20 | ForEach-Object { Write-Host ("  " + $_.Trim()) }
         Fail "构建有错误或警告"
     }

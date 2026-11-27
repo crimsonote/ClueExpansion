@@ -344,7 +344,8 @@ namespace ClueDetail.Core
             }
 
             // ② 普通线索：0.1.18 的文案只到「位于{where}。」，没有活动占位符。
-            //    把「位于」还原成旧版的「于」，并在地点后面插入活动（= 0.1.17a 的「于{where}{what}。」）。
+            //    在「地点」色标之后插入活动（旧版是「于{where}{what}」；这里保留新版的「位于/在」措辞，
+            //    避免 0.2.0 模板改动后句式对不上）。
             System.Text.RegularExpressions.Match located = LocatedSegment.Match(sentence);
             if (!located.Success)
             {
@@ -352,7 +353,7 @@ namespace ClueDetail.Core
             }
 
             result = sentence.Substring(0, located.Index)
-                     + "于" + located.Groups["where"].Value
+                     + located.Value
                      + "<#FF97AB>" + text + "</color>"
                      + sentence.Substring(located.Index + located.Length);
             return true;
@@ -366,7 +367,7 @@ namespace ClueDetail.Core
         /// 但只有地点前面会出现「位于」二字（旧版是「于」）。
         /// </remarks>
         private static readonly System.Text.RegularExpressions.Regex LocatedSegment =
-            new System.Text.RegularExpressions.Regex("位于(?<where><#FFBE61>[^<]*</color>)");
+            new System.Text.RegularExpressions.Regex("(?:位于|在)(?<where><#FFBE61>[^<]*</color>)");
 
         /// <summary>
         /// <c>{what}</c> 在渲染结果里的样子（0.1.18 的固定色号）。

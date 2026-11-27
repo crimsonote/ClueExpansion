@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using HarmonyLib;
 using Data;
 using Protocol;
 using TMPro;
@@ -230,38 +231,33 @@ namespace ClueDetail.Features.Client.ClueCard
         /// </summary>
         private static bool Build(ClueCardExtra extra, UI_ClueSubItem item, bool isStatement)
         {
-            string contentName = isStatement ? "StatementIconParent" : "ClueIconParent";
-            string whereImageName = isStatement ? "StatementWhereImage" : "ClueWhereImage";
-            string whereTextName = isStatement ? "StatementWhereText" : "ClueWhereText";
-            string whenTextName = isStatement ? "StatementWhenText" : "ClueWhenText";
-            string lineName = isStatement ? null : "ClueIconLine";
+            // 0.2.0：prefab 改成按索引绑定（GetImage/GetText），旧对象名（ClueWhereImage 等）不再可靠。
+            // 用 UI_Base 的 protected 索引访问器取「房间卡 / 房间名 / 时间」三格，再把前两格各克隆一份。
+            var tv = Traverse.Create(item);
+            Image roomImage = tv.Method("GetImage", 2).GetValue<Image>();
+            TMP_Text roomText = tv.Method("GetText", 1).GetValue<TMP_Text>();
+            TMP_Text whenText = tv.Method("GetText", 2).GetValue<TMP_Text>();
+            if (roomImage == null || roomText == null || whenText == null)
+            {
+                WarnOnce("卡片结构与预期不符：GetImage(2)/GetText(1)/GetText(2) 为空（0.2.0 是否又改了索引？）");
+                return false;
+            }
 
-            Transform content = FindDeep(item.transform, contentName);
+            Transform content = roomImage.transform.parent;
             if (content == null)
             {
-                WarnOnce("卡片上找不到内容容器 " + contentName + "（0.1.18 是否又改了 prefab？）");
+                WarnOnce("卡片内容容器为空");
                 return false;
             }
 
-            Transform whereImage = FindDeep(content, whereImageName);
-            Transform whereText = FindDeep(content, whereTextName);
-            Transform whenText = FindDeep(content, whenTextName);
-            Transform line = lineName == null ? null : FindDeep(content, lineName);
-            if (whereImage == null || whereText == null || whenText == null)
-            {
-                WarnOnce(
-                    "卡片结构与预期不符：缺 " + whereImageName + " / " + whereTextName + " / " + whenTextName +
-                    "（0.1.18 是否又改了 prefab？）");
-                return false;
-            }
-
-            extra.WhereImage = whereImage as RectTransform;
-
-            // 「提出命题」按钮（旧版 136x64 @ +215）：只在线索行补几何，伪证行没有这个按钮。
+            RectTransform whereImage = roomImage.rectTransform;
+            RectTransform whereText = roomText.rectTransform;
+            RectTransform whenRect = whenText.rectTransform;
+            extra.WhereImage = whereImage;
             extra.SubmitRect = FindDeep(item.transform, "PropositionButton") as RectTransform;
-            extra.WhereText = whereText as RectTransform;
-            extra.WhenText = whenText as RectTransform;
-            extra.Line = line as RectTransform;
+            extra.WhereText = whereText;
+            extra.WhenText = whenRect;
+            extra.Line = null;
 
             GameObject what = UnityEngine.Object.Instantiate(whereImage.gameObject, content);
             what.name = WhatNodeName;
@@ -292,13 +288,7 @@ namespace ClueDetail.Features.Client.ClueCard
 
                 bool active = child.activeSelf;
 
-                // 分隔竖线（ClueIconLine）旧版也有：0.1.17a 真 prefab 里 @(-54,0) 4×80 —— ShowLine=false 时从一开始就当它
-                // 不激活，悬浮结束也不会被恢复出来。
-                if (line != null && child == line.gameObject &&
-                    ClueCardFeature.ShowLine != null && !ClueCardFeature.ShowLine.Value)
-                {
-                    active = false;
-                }
+
 
                 icons.Add(child);
                 actives.Add(active);
@@ -307,7 +297,7 @@ namespace ClueDetail.Features.Client.ClueCard
             extra.IconNodes = icons.ToArray();
             extra.IconActive = actives.ToArray();
 
-            LogChildrenOnce(contentName, content);
+            LogChildrenOnce(content.name, content);
 
             extra.IsStatement = isStatement;
             extra.Built = true;
