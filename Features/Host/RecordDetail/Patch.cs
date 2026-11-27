@@ -15,8 +15,9 @@ namespace ClueDetail.Features.Host.RecordDetail
         /// 线索写入时记下"这台设备的详细活动"。
         /// </summary>
         /// <remarks>
-        /// 镜像 0.1.18 <c>Server.Game/Device.cs</c> 的 <c>RecordLastUsingPlayer</c>（反编译 :166386）
-        /// 的身份映射与阶段守卫：Anonymity → 0，Mastermind → 11037，Black → 66613。
+        /// 镜像 <c>Server.Game/Device.cs</c> 的 <c>RecordLastUsingPlayer</c>（0.2.0 :215742）
+        /// 的身份映射与阶段守卫：Anonymity → 0；0.2.0 删了 Mastermind/Black 两个 state，
+        /// 「嫁祸给角色」改由 <see cref="IdentityPlaceholder"/> 旁路携带（11037 / 11038）。
         /// 时间取同一个 <c>TimeManager.Instance.SurviveTime</c> —— 新线索的 Time 就是它，
         /// 更新已有线索时也会被改成它，所以键必然对得上。
         /// </remarks>
@@ -91,8 +92,11 @@ namespace ClueDetail.Features.Host.RecordDetail
                     return;
                 }
 
+                // ⚠️ 只取一次：RoleClueId 会读旁路（嫁祸 id），取两次会让下面的过滤条件
+                // 与旁路表的键用上不同的 id（0.2.0 之前它是纯函数，取几次都一样）。
+                int clueId = RoleClueId(player, state);
                 int what = DetailStore.Recall(
-                    RoleClueId(player, state),
+                    clueId,
                     ServerTimeManager.Instance.SurviveTime,
                     __instance.RoomID);
                 if (what == 0)
@@ -111,7 +115,7 @@ namespace ClueDetail.Features.Host.RecordDetail
                     var info = list[i];
                     if (info != null && !info.Destroyed &&
                         !Define.IsDestroyEvidenceClue(info) &&
-                        info.PlayerId == RoleClueId(player, state) &&
+                        info.PlayerId == clueId &&
                         info.RoomId == __instance.RoomID)
                     {
                         UnknownFields.SetWhat(info, what);
@@ -127,9 +131,10 @@ namespace ClueDetail.Features.Host.RecordDetail
                     return 0;
                 }
 
-                // 0.2.0 删了 Mastermind/Black：嫁祸角色由 ShadowSabotage 写入旁路，取到即消费。
+                // 0.2.0 删了 Mastermind/Black：嫁祸角色由 ShadowSabotage 写在旁路上。
+                // ⚠️ 只读、不清零：清零在入口（ShadowSabotage.IdentityPolluteHook 的 Prefix）。
+                // 在读的地方清零会让 ClueMerge（Priority.Low）与 StampWhat 的第二次查询读到 0。
                 int placeholderId = IdentityPlaceholder.CurrentId;
-                IdentityPlaceholder.CurrentId = 0;
                 return placeholderId != 0 ? placeholderId : player.PublicInfo.PlayerId;
             }
         }
@@ -170,7 +175,7 @@ namespace ClueDetail.Features.Host.RecordDetail
                 {
                     var info = list[i];
 
-                    // ⚠️ 「销毁证据」线索（PlayerId ∈ {11038, 66613}）不写：它们说的是"这台设备的证据
+                    // ⚠️ 「销毁证据」线索（PlayerId = 11038；0.2.0 的 Black/Dark 共用）不写：它们说的是"这台设备的证据
                     // 被销毁了"这个**动作**，原版渲染成「销毁了证据」；写进设备平时的活动就变成错的
                     // （实机反馈过：黑那一行显示成「点燃了蜡烛」）。判据与 ClueWhat.TryResolve 的 ⓪ 段一致。
                     if (info != null && !info.Destroyed && !Define.IsDestroyEvidenceClue(info) &&

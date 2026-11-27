@@ -1,28 +1,31 @@
 ﻿namespace ClueDetail.Core
 {
     /// <summary>
-    /// 原版「线索 30 秒合并窗口」的**可配置**版本。
+    /// 原版「线索合并窗口」的**可配置**版本。
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 原版 <c>Device.RecordLastUsingPlayer</c>（0.1.18 :166404）写死了
-    /// <c>limitTime = surviveTime / 30 * 30</c>：**同一台设备 + 同一身份 + 同一个 30 秒桶**内
-    /// 反复使用只留一条（那条的时间被刷成最后一次）。
+    /// 0.1.x 的 <c>Device.RecordLastUsingPlayer</c> 写死 <c>limitTime = surviveTime / 30 * 30</c>
+    /// （0.1.18 :166404）。0.2.0 换成**回放时间线槽**：
+    /// <c>limitTime = TimelineRecorder.Instance.SlotStart(surviveTime)</c>（0.2.0 :215752），
+    /// 槽长 10 秒、按回放 <c>Offset</c> 对齐；还没建 Offset（或早于首个常规帧）时返回
+    /// <c>int.MinValue</c>（:232400-232412）—— 原版谓词于是匹配**任何**同 id 的旧线索。
     /// </para>
     /// <para>
     /// 本类把这把尺子交给配置：
     /// <list type="bullet">
-    /// <item><c>30</c>（默认）= 原版口径 —— 调用方**直接放行原方法**，一行都不碰；</item>
+    /// <item><c>10</c> = 0.2.0 原版口径（直接转 <c>SlotStart</c>，连同 Offset 对齐与 int.MinValue 的怪癖）；</item>
     /// <item><c>0</c> = **禁用合并**：每次使用都新起一条；</item>
-    /// <item>其它值 = 自定义桶长（例如 60 会覆盖更多线索）。</item>
+    /// <item>其它值 = 自定义滚动桶（<c>surviveTime / 秒数 * 秒数</c>），例如 30 覆盖得比原版更宽。</item>
     /// </list>
-    /// ⚠️ 窗口是**滚动桶**（<c>surviveTime / 秒数 * 秒数</c>），不是滑动窗口；桶边界对齐"生存阶段计时"，
-    /// 与系统时间、游戏内"时刻"无关。0.1.17a 与 0.1.18 的原版写法逐字相同
-    /// （<c>0.1.17a :165655</c> / <c>0.1.18 :166404</c>）。
+    /// ⚠️ 自定义桶对齐的是**生存阶段计时**，与游戏内时刻、系统时间无关。
     /// </para>
     /// </remarks>
     internal static class ClueMergeWindow
     {
+        /// <summary>0.2.0 原版的槽长（秒）：配成这个值就完全交给 <c>SlotStart</c>。</summary>
+        public const int VanillaSeconds = 10;
+
         /// <summary>
         /// 取当前桶长的入口，由 <c>Features/Host/ClueMerge</c> 绑定到配置项。
         /// </summary>
@@ -42,8 +45,8 @@
             }
         }
 
-        /// <summary>是否就是原版口径（30 秒）—— 是的话调用方应当完全放行原版方法。</summary>
-        public static bool IsVanilla => Seconds == 30;
+        /// <summary>是否就是 0.2.0 原版口径（10 秒时间线槽）。</summary>
+        public static bool IsVanilla => Seconds == VanillaSeconds;
 
         /// <summary>
         /// 当前桶的起点。
@@ -58,6 +61,11 @@
             if (seconds <= 0)
             {
                 return int.MaxValue;
+            }
+
+            if (seconds == VanillaSeconds)
+            {
+                return global::Server.Game.TimelineRecorder.Instance.SlotStart(surviveTime);
             }
 
             return surviveTime / seconds * seconds;

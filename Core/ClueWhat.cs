@@ -43,10 +43,11 @@ namespace ClueDetail.Core
         /// </remarks>
         public static EWhatType ResolveForCard(ClueManager.Clue clue)
         {
-            // DT 陷阱的“黑 切断了电力”：文本走 TryResolve 的专门分支，
-            // 但卡面仍应是**被破坏的那台设施**，不是电闸卡。
+            // 「切断了电力」（11037）里，只有**我们自己写的那类**带字段 100 = WFusebox
+            // （DT 陷阱的「黑 切断了电力」；原版电闸破坏不带未知字段）。
+            // 它们的卡面应当是被破坏的那台设施，不是电闸卡。
             if (clue != null && clue.Info != null
-                && clue.Info.PlayerId == 66613
+                && clue.Info.PlayerId == ClueIds.SabotageId
                 && UnknownFields.GetWhat(clue.Info) == (int)EWhatType.WFusebox)
             {
                 EWhatType byDevice = ActivityMap.WhatOfDevice(
@@ -71,7 +72,7 @@ namespace ClueDetail.Core
                 return EWhatType.WNone;
             }
 
-            // 「销毁了证据」（11038 主谋 / 66613 黑，Define.IsDestroyEvidenceClue :95774）：
+            // 「销毁了证据」（11038；0.2.0 的 Black/Dark 共用，Define.IsDestroyEvidenceClue :136252）：
             // **文本保持原版**（TryResolve ⓪ 已拒绝），但卡面必须是**被销毁的那台设备**。
             // 设备号来自 S_ADD_CLUE 自带的 DeviceId —— ClueRender 的 Prefix 已把它记进
             // ActivityMap（键 = 线索的 PlayerId/Time/RoomId，角色线索同样适用）。
@@ -133,7 +134,7 @@ namespace ClueDetail.Core
             }
 
             // ⓪.前的特例：线索伪造的发信机痕迹。
-            // 它是**角色线索**（黑 → 66613 / 黑幕 → 11037），但带字段 100 = WChat，
+            // 它是**角色线索**（黑方 → 11038 / 黑幕 → 11037），但带字段 100 = WChat，
             // 目的是让句子里那段 `{what}` 显示「留下了消息」而不是原版角色文案
             //（「销毁了证据 / 切断了电力」）。这是唯一允许角色线索走活动替换的入口，
             // 其余角色线索仍由 ⓪ / ⓪.1 保持原版（见 `docs/线索伪造.md` §5）。
@@ -145,20 +146,12 @@ namespace ClueDetail.Core
                 return true;
             }
 
-            // DT 陷阱的破坏线索：角色 66613 + 字段 100 = WFusebox。
-            // 原版会把 66613 一律渲染成「销毁了证据」；这里让它显示「切断了电力」。
-            if (playerId == 66613 && traceWhat == (int)EWhatType.WFusebox)
-            {
-                what = EWhatType.WFusebox;
-                Diagnostics.TraceClue(roomId, playerId, time, traceWhat, false, "角色线索·黑方破坏设施");
-                return true;
-            }
-
             // ⓪ 「销毁证据」线索**必须保持原版**（2026-10-18 实机反馈「黑那行显示成点燃了蜡烛」查出）。
-            // 判据用游戏自己的口径：Define.IsDestroyEvidenceClue(:95774) = PlayerId ∈ {11038, 66613}
-            // （11038 = MASTERMIND_DESTROY_ID、66613 = 黑），它们由 Device.DestroyEvidence（:166482）造出来，
+            // 判据用游戏自己的口径：Define.IsDestroyEvidenceClue（0.2.0 :136252）= PlayerId == 11038
+            // （0.1.x 的 11038/66613 两个 id 在 0.2.0 合并成一个，:215850），
+            // 由 Device.DestroyEvidence（:215813-215861）造出来，
             // 描述的是"这台设备的证据被销毁了"这个**动作**，不是该设备平时的活动。
-            // 原版对它们渲染的就是 GetRoleWhatKey(11038/66613) → WhatDestroyEvidence =「销毁了证据」，
+            // 原版对它们渲染的就是 GetSpecialWhat(11038) → WhatDestroyEvidence =「销毁了证据」，
             // 而设备关联会把该设备**平时的活动**（教室点蜡烛 → 「点燃了蜡烛」）贴上去 —— 那是错的。
             if (Define.IsDestroyEvidenceClue(clue.Info))
             {
@@ -174,7 +167,7 @@ namespace ClueDetail.Core
             // （:27517 / :27379 / 常量 :94591）；若不在最前面挡掉，②/③/④ 会把**该房间某台设备
             // 平时的活动**（例如「翻找了书架」）贴到"切断了电力"上 —— 那既不是旧版行为
             // （旧版这里读的是 clue.Info.WhatType，本就是 WNone），也不是现版语义。
-            // 判据直接用游戏自己的 Define.IsRoleClueId（0.1.18 :95765）= {11037, 11038, 66613}：
+            // 判据直接用游戏自己的 Define.IsRoleClueId（0.2.0 :136243）= {11037, 11038}：
 // ⓪ 已单独接住后两者，这里实际接住 11037；用谓词而不是字面量，将来加 id 也不会漏。
             // ⚠️ 2026-10-19 由线索文本管线评估查出（F1）：此前只有 ⓪，11037 会掉到 ③/④。
             if (Define.IsRoleClueId(playerId))
@@ -299,7 +292,7 @@ namespace ClueDetail.Core
         /// <list type="bullet">
         /// <item><c>PropositionSentence{角色}</c>（**普通线索**，<c>IsRoleClueId == false</c>）：
         /// 「…在{when}\n**位于{where}**。」—— <b>模板里根本没有 <c>{what}</c></b>；</item>
-        /// <item><c>PropositionSentenceRole{角色}</c>（**角色线索** 11037/11038/66613）：
+        /// <item><c>PropositionSentenceRole{角色}</c>（**角色线索** 11037/11038）：
         /// 「…在{when}\n**于{where}{what}**。」—— 仍带 <c>{what}</c>。</item>
         /// </list>
         /// <para>
@@ -360,14 +353,21 @@ namespace ClueDetail.Core
         }
 
         /// <summary>
-        /// 0.1.18 普通线索模板里的地点段：「位于」+ 渲染后的房间名（带 <c>&lt;#FFBE61&gt;</c> 色号）。
+        /// 普通线索模板里的地点段：介词（「位于」/「在」）+ 渲染后的房间名（带 <c>&lt;#FFBE61&gt;</c> 色号）。
         /// </summary>
         /// <remarks>
-        /// 用「位于」当锚点是安全的：<c>{who}</c> / <c>{when}</c> 也渲染成 <c>&lt;#FFBE61&gt;</c>，
-        /// 但只有地点前面会出现「位于」二字（旧版是「于」）。
+        /// <para>
+        /// 先用「位于」（0.1.18 的写法，唯一无歧义）。0.2.0 若把措辞改成「在{where}」，
+        /// 用「在」时必须排掉**时间**段：模板同时写着「在{when}」，而 <c>{when}</c> 也渲染成
+        /// <c>&lt;#FFBE61&gt;…</color></c> —— 不排除的话活动会插到时间后面、跑到地点前面。
+        /// 时间段的形状见 <c>Util.FormatTimeSentence</c>（0.2.0 :38146-38160）= <c>HH:MM</c>，紧跟在色号后面。
+        /// </para>
+        /// <para>
+        /// ⚠️ 纯显示层：两级锚点都 miss 时 <see cref="TryDecorate"/> 返回 false，句子原样保留。
+        /// </para>
         /// </remarks>
         private static readonly System.Text.RegularExpressions.Regex LocatedSegment =
-            new System.Text.RegularExpressions.Regex("(?:位于|在)(?<where><#FFBE61>[^<]*</color>)");
+            new System.Text.RegularExpressions.Regex("(?:位于|在)(?<where><#FFBE61>(?!\\d{1,2}:\\d{2})[^<]*</color>)");
 
         /// <summary>
         /// <c>{what}</c> 在渲染结果里的样子（0.1.18 的固定色号）。

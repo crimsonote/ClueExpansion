@@ -8,11 +8,16 @@ namespace ClueDetail.Features.Host.RoomScan
     /// </summary>
     /// <remarks>
     /// 扫描一台设备后，把同房间（含 <see cref="MergedRooms"/> 指定的合并组）其他设备的
-    /// 未销毁线索逐条以 <c>S_ADD_CLUE</c> 单发给扫描者，并登记到 <c>/clue</c> 的逐人表。
+    /// 未销毁线索补发给扫描者，并登记到 <c>/clue</c> 的逐人表。
     /// <para>
-    /// 为什么不用 <c>S_SCAN_DEVICE</c> 补发：它只有 <c>InfoList</c>、没有设备号，
-    /// 客户端的 <c>ActivityMap</c> 会用"本机刚发起的扫描"配对，补发的包会被误当成
-    /// 当前设备的线索，活动卡面全部算错。<c>S_ADD_CLUE</c> 自带 <c>DeviceId</c>，活动解析正确。
+    /// 下发方式（2026-11-27 修正）：<c>S_ADD_CLUE</c>（带 <c>DeviceId</c>，先发）喂客户端
+    /// <c>ClueMirror</c> 与本模块的「线索 → 设备」表；随后一条 <c>S_ADD_MY_CLUES</c>
+    /// 让客户端把线索**真正加进平板列表**。0.2.0 的 <c>Handle_S_ADD_CLUE</c>（:57021-57029）
+    /// 不碰列表，只发它等于什么都没发生。去重走游戏自己的 <c>Player.ReceivedClues</c>。
+    /// </para>
+    /// <para>
+    /// 不用 <c>S_SCAN_DEVICE</c> 补发：它只有 <c>InfoList</c>、没有设备号，
+    /// 客户端的扫描配对会把它算到"本机刚扫的那台设备"上，活动卡面全部算错。
     /// </para>
     /// <para>
     /// 不改客户端、不做"覆盖后不可搜"：同房间其他设备照旧可扫，与原版一致。

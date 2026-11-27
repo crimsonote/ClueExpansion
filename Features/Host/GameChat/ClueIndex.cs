@@ -172,7 +172,7 @@ namespace ClueDetail.Features.Host.GameChat
         }
 
         /// <summary>
-        /// 人：真实玩家用昵称；11037/11038/66613 = 角色线索；
+        /// 人：真实玩家用昵称；11037/11038 = 角色线索；
         /// <c>PlayerId == 0</c>（身份污染）时，**只有当事人自己**看到实名，其他人看「某人」。
         /// </summary>
         private static string WhoOf(int playerId, int realOwner, int viewerId)
@@ -181,7 +181,7 @@ namespace ClueDetail.Features.Host.GameChat
             // 改由字段 103 标记「这条产生于身份破坏期」，真值里仍是被记录的那个人。
             // 所以判据从 playerId == 0 换成 realOwner != 0：
             //   · 当事人自己 ⇒ 实名（他自己的线索不该被匿名）；
-            //   · 其他人     ⇒ 按占位符显示（真值被改成 66613/11037 就显示角色名，否则「某人」）。
+            //   · 其他人     ⇒ 按占位符显示（真值被改成 11038/11037 就显示角色名，否则「某人」）。
             if (realOwner != 0)
             {
                 if (realOwner == viewerId)
@@ -205,12 +205,11 @@ namespace ClueDetail.Features.Host.GameChat
 
             if (ClueIds.IsMastermindClue(playerId))
             {
+                // 11037 / 11038。0.2.0 把黑方与黑幕的「销毁了证据」合并成 11038、删掉了 66613
+                // （Define.IsRoleClueId :136243 只认这两个），客户端 UI 对角色线索一视同仁
+                // （FillText :125089-125091 都给 Black_SD）⇒ 这里只能统一按黑幕显示。
+                // 原来的 66613 → WhoBlack 分支已无 id 可用，删掉（顺带少依赖一个可能已删的文本键）。
                 return Managers.GetText("WhoMastermind");
-            }
-
-            if (playerId == ClueIds.BlackId || playerId == ClueIds.DestroyEvidenceId)
-            {
-                return Managers.GetText("WhoBlack");
             }
 
             return NameOf(playerId);
@@ -265,12 +264,6 @@ namespace ClueDetail.Features.Host.GameChat
                 return Managers.GetText(ClueIds.WhatCutPowerKey);
             }
 
-            // DT 陷阱：黑 66613 + 字段 100 = WFusebox，渲染成“切断了电力”。
-            if (playerId == 66613 && what == (int)EWhatType.WFusebox)
-            {
-                return Managers.GetText(ClueIds.WhatCutPowerKey);
-            }
-
             if (Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = playerId }))
             {
                 return Managers.GetText(Define.WHAT_DESTROY_EVIDENCE);
@@ -284,9 +277,8 @@ namespace ClueDetail.Features.Host.GameChat
             if (row == null) { return false; }
             // 伪装的发信机痕迹也是角色线索，但它不是「销毁了证据」——按普通行渲染。
             if (Define.IsRoleClueId(row.PlayerId) && row.What == (int)EWhatType.WChat) { return false; }
-            // DT 陷阱的 66613 + WFusebox 是“黑破坏了设施”，不是“销毁了证据”；
-            // 不按销毁行渲染，避免拼上“设备处”和错误的动作。
-            if (row.PlayerId == 66613 && row.What == (int)EWhatType.WFusebox) { return false; }
+            // DT 陷阱的黑方破坏线索现在是 11037（0.2.0 删了 66613）——11037 本来就不是
+            // 「销毁证据」线索（Define.IsDestroyEvidenceClue :136252 只认 11038），无需再排除。
             return Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = row.PlayerId });
         }
 
@@ -294,7 +286,7 @@ namespace ClueDetail.Features.Host.GameChat
         {
             int what = device != null && device.DeviceData != null ? (int)device.DeviceData.WhatType : 0;
             if (info != null
-                && info.PlayerId == 66613
+                && info.PlayerId == ClueIds.SabotageId
                 && ClueDetail.Core.UnknownFields.GetWhat(info) == (int)EWhatType.WFusebox)
             {
                 what = (int)EWhatType.WFusebox;
@@ -435,7 +427,7 @@ namespace ClueDetail.Features.Host.GameChat
                     int display = ClueDetail.Core.UnknownFields.GetDisplayTime(info);
                     int time = display != 0 ? display : info.Time;
                     int what = deviceWhat;
-                    if (info.PlayerId == 66613
+                    if (info.PlayerId == ClueIds.SabotageId
                         && ClueDetail.Core.UnknownFields.GetWhat(info) == (int)EWhatType.WFusebox)
                     {
                         what = (int)EWhatType.WFusebox;
@@ -640,11 +632,11 @@ namespace ClueDetail.Features.Host.GameChat
                 // 现在与 `WhoOf` 同口径：
                 //   · 当事人自己（RealOwner == viewerId）⇒ 照常按真实 id 搜到；
                 //   · 其他人在污染期 ⇒ 这条对 `id:` 隐形，想看全部匿名记录用 `p:某人`。
-                // 嫁祸档不受影响：`id:11037` / `id:66613` 仍能按占位符命中那些线索。
+                // 嫁祸档不受影响：`id:11037` / `id:11038` 仍能按占位符命中那些线索。
                 bool polluted = row.RealOwner != 0 && row.RealOwner != viewerId;
 
                 // 非当事人看到的编号：某人档的真值就是真实当事人 ⇒ 不可见（-1）；
-                // 嫁祸档的真值是占位符（11037 / 66613）⇒ 保留，玩家看得见什么就能搜什么。
+                // 嫁祸档的真值是占位符（11037 / 11038）⇒ 保留，玩家看得见什么就能搜什么。
                 int visibleId = polluted && row.PlayerId == row.RealOwner ? -1 : row.PlayerId;
 
                 bool hit = false;

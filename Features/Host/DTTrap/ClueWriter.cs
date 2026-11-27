@@ -11,7 +11,17 @@ namespace ClueDetail.Features.Host.DTTrap
     /// <summary>破坏完成时的“黑 切断了电力”线索，以及黑洞传送线索。</summary>
     internal static class ClueWriter
     {
-        private const int BlackSabotagePlayerId = 66613;
+        /// <summary>
+        /// 「黑 切断了电力」用的线索 id。
+        /// </summary>
+        /// <remarks>
+        /// 0.1.x 用的是 66613（<c>BLACK_DESTROY_ID</c>），它让原版文本变成「销毁了证据」、
+        /// 只有我们自己的 /clue 把它渲染成「切断了电力」。0.2.0 删了 66613：客户端
+        /// <c>UI_ClueSubItem.IsValid</c>（:125196）认不出它 ⇒ 整张卡清空；
+        /// 而「切断了电力」的原版角色线索就是 11037（<c>GetSpecialWhat</c> :38388-38397）。
+        /// 所以改用 11037，卡面/文本都与本功能的意图一致。
+        /// </remarks>
+        private const int BlackSabotagePlayerId = ClueIds.SabotageId;
 
         /// <summary>在 3 秒武装完成时写一条黑方角色线索。</summary>
         internal static void RecordSabotage(TrapKind kind)

@@ -591,10 +591,11 @@ namespace ClueDetail.Features.Host.ClueFake
                 return;
             }
 
-            // 匿名：黑 → 66613（WhoBlack），黑幕 → 11037（WhoMastermind）。
+            // 匿名：黑 → 11038（0.2.0 的销毁证据线索，0.1.x 是 66613），黑幕 → 11037。
             // 判据按 AGENTS.md §4.9：Black = 黑（杀手）、Dark = 黑幕。
+            // ⚠️ 0.2.0 删了 66613（全程序集无此常量），黑方只能落 11038。
             int roleId = player.Color == EPlayerColor.Black
-                ? ClueIds.BlackId          // 66613
+                ? ClueIds.BlackId       // 11038
                 : ClueIds.SabotageId;   // 11037
 
             int now = ServerTimeManager.Instance == null ? 0 : ServerTimeManager.Instance.SurviveTime;
@@ -647,7 +648,7 @@ namespace ClueDetail.Features.Host.ClueFake
         /// 否则扫描/后续合并仍看到旧值。
         /// </para>
         /// <para>
-        /// ⚠️ 角色线索（11037/11038/66613）与销毁证据线索**不参与重写**：它们的文案由原版角色
+        /// ⚠️ 角色线索（11037/11038）与销毁证据线索**不参与重写**：它们的文案由原版角色
         /// 分支固定，改了会得到一个自相矛盾的句子。遇到这类线索只跳过、**不清槽**，继续等下一条。
         /// ⚠️ 过期清槽只记一行日志；槽本身是一次性的（命中即清）。
         /// </para>

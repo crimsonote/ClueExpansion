@@ -189,8 +189,10 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                     "身份破坏时，线索里「被记下的人」用什么占位符。\n" +
                     "Someone = 某人（id 0）：文本正确，但 0.1.18 漏注册 Someone_SD 图，\n" +
                     "          客户端加载失败 ⇒ 头像会残留上一条线索的真人头像（可用 PlaceholderPreheat 缓解）；\n" +
-                    "Black = 黑（id 66613）：头像 Black_SD 可加载，但文本与活动词都变成黑方语义；\n" +
-                    "Mastermind = 黑幕（id 11037）：头像 Mastermind_SD 可加载，文本变成黑幕语义。",
+                    "Black = 黑方（id 11038）：文本变成「销毁了证据」——0.2.0 把黑方与黑幕的销毁证据线索\n" +
+                    "          合并成 11038（66613 已从游戏删除），只能二选一口径；\n" +
+                    "Mastermind = 黑幕（id 11037）：文本变成「切断了电力」。\n" +
+                    "头像：0.2.0 的 FillText 对所有角色线索（含 id 0）都加载 Black_SD（:125089-125091）。",
                     new AcceptableValueList<string>("Someone", "Black", "Mastermind")));
 
             Preheat = config.Bind(
@@ -251,7 +253,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         internal static bool PreheatValue =>
             PlaceholderValue == PollutionPlaceholder.Someone && Preheat != null && Preheat.Value;
 
-        /// <summary>占位符对应的 <c>PlayerId</c>（0 / 66613 / 11037）。</summary>
+        /// <summary>占位符对应的 <c>PlayerId</c>（0 / 11038 / 11037）。</summary>
         internal static int PlaceholderPlayerId
         {
             get
@@ -259,7 +261,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 switch (PlaceholderValue)
                 {
                     case PollutionPlaceholder.Black:
-                        return 66613;
+                        return ClueIds.BlackId;
                     case PollutionPlaceholder.Mastermind:
                         return 11037;
                     default:
@@ -384,17 +386,17 @@ namespace ClueDetail.Features.Host.ShadowSabotage
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 客户端 <c>UI_ClueSubItem.FillText</c>（0.1.18 :86637-86667）的**文本与头像取自同一个**
-    /// <c>Info.PlayerId</c>，但两者的分支条件**不一致**，导致三者各有缺陷（2026-10-19 实机核对）：
+    /// 客户端 <c>UI_ClueSubItem.FillText</c>（0.2.0 :125078-125114）的**文本与头像取自同一个**
+    /// <c>Info.PlayerId</c>，但两者的分支条件**不一致**：
     /// </para>
     /// <list type="bullet">
     /// <item><b>文本</b>：<c>GetPlayerCache(id) == null</c> ⇒ 「某人」（任何缓存里没有的 id 都行）；</item>
-    /// <item><b>头像</b>：<c>id == 0</c> ⇒ <c>Someone_SD</c>（**catalog 未注册** ⇒ 加载失败 ⇒ 保留上一条的头像）；
-    /// <c>66613</c> ⇒ <c>Black_SD</c>（可加载）；<c>11037/11038</c> ⇒ <c>Mastermind_SD</c>（可加载）；
-    /// 其余 ⇒ 查缓存，查不到就不更新。</item>
+    /// <item><b>头像</b>（:125089-125100）：<c>id == 0</c> 或角色线索 ⇒ <c>Black_SD</c>；
+    /// 其余 ⇒ 查缓存，查不到就**整张卡清空**（<c>IsValid</c> :125196 ⇒ <c>ClearInfo</c>）。</item>
     /// </list>
     /// <para>
-    /// 所以三者只能三选一：文本正确的没法加载图，能加载图的文本会被改写。
+    /// 所以「某人」档（id 0）在 0.2.0 里已经能正常加载头像了（0.1.18 的 Someone_SD 缺陷不复存在）；
+    /// 角色档的取值为 11038（黑方）/ 11037（黑幕），两者头像相同、只有文本不同。
     /// </para>
     /// </remarks>
     public enum PollutionPlaceholder
@@ -402,10 +404,10 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// <summary>某人（id 0）。文本正确；头像依赖预热或会残留上一条。</summary>
         Someone = 0,
 
-        /// <summary>黑（id 66613）。头像 <c>Black_SD</c> 可加载；文本变成「黑」。</summary>
+        /// <summary>黑方（id 11038）。文本变成「销毁了证据」；0.2.0 起与黑幕共用该 id。</summary>
         Black = 1,
 
-        /// <summary>黑幕（id 11037）。头像 <c>Mastermind_SD</c> 可加载；文本变成「黑幕」。</summary>
+        /// <summary>黑幕（id 11037）。文本变成「切断了电力」。</summary>
         Mastermind = 2,
     }
 }

@@ -261,8 +261,8 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// 恰好就是 <c>playerId = 0</c>，客户端渲染成词条 <c>WhoSomeone</c>（中文「某人」）。
         /// </para>
         /// <para>
-        /// <b>只改 <c>Normal</c></b> 是刻意的：<c>Mastermind</c> / <c>Black</c> 那三类角色线索
-        /// （11037 / 66613 / 11038）本来就是「关于黑幕 / 黑方自己」的，不受污染影响 ——
+        /// <b>只改 <c>Normal</c></b> 是刻意的：角色线索（11037 / 11038）本来就
+        /// 「关于黑幕 / 黑方自己」，不受污染影响 ——
         /// 这正是需求里「除去进行这个操作的人所自动获取的关于自己的线索」。
         /// </para>
         /// <para>
@@ -292,8 +292,9 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 }
 
                 // 按配置选占位符（2026-10-19 用户定案：三选一）。
-                // 原版 RecordLastUsingPlayer 对这三个 state 的处理正好给出三个 id：
-                //   Anonymity ⇒ 0、Black ⇒ 66613、Mastermind ⇒ 11037（0.1.18 :166393-166401）。
+                // 0.1.x 是借 state 让原版给出 0/66613/11037；0.2.0 只剩 Normal/Anonymity
+                // （Define.EWhatState :134379-134383），所以角色档改成写旁路：
+                //   Black ⇒ 11038（黑方「销毁了证据」）、Mastermind ⇒ 11037（「切断了电力」）。
                 // ⚠️ 选 Black/Mastermind 时原版还会给提出者发 S_LEFT_CLUE{ RoleFace = true }，
                 //    客户端会播"角色线索"的提示 —— 那是原版语义，接受。
                 //
@@ -494,7 +495,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// <para>
         /// <b>原理</b>：客户端 <c>UI_ClueSubItem</c> 是池化复用的，而 <c>PlayerId == 0</c> 时
         /// <c>Someone_SD</c> 加载失败、控件**什么都不写** ⇒ 头像留在上一次的值。
-        /// 若让同一条线索（同 <c>Time</c>、同 <c>RoomId</c>）先以「黑」（66613，图可加载）
+        /// 若让同一条线索（同 <c>Time</c>、同 <c>RoomId</c>）先以「黑」（11038，图可加载）
         /// 被渲染一次，再换回「某人」，列表按 <c>Time</c> 排序 ⇒ 同一位置 ⇒ 复用同一控件
         /// ⇒ 头像保持 <c>Black_SD</c>，不再泄漏真人。
         /// </para>
@@ -502,7 +503,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// ⚠️ <b>删除包必须带 103、占位包必须不带 103</b>：
         /// 出站改写会把带 103 的线索按收件人换成真实 <c>PlayerId</c>（当事人看实名），
         /// 所以"删掉原版那条"要带 103（当事人手上存的是真实 id，别人的是 0），
-        /// 而"塞入 66613"必须清掉 103，否则会被改回 0/真实 id，预热就白做了。
+        /// 而"塞入 11038"必须清掉 103，否则会被改回 0/真实 id，预热就白做了。
         /// </para>
         /// <para>
         /// ⚠️ 只是**尽力而为**：预热只保证紧接着的那一次渲染；列表之后再次滚动/刷新，
@@ -528,7 +529,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
 
                 // ② 塞一条「黑」占位（清 103，否则会被改写回真实 id）
                 PropositionInfo black = Plain(truth);
-                black.PlayerId = 66613;
+                black.PlayerId = ClueIds.BlackId;
                 room.Broadcast(new S_ADD_CLUE
                 {
                     DeviceId = device.ID,

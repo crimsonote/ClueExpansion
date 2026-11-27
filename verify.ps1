@@ -52,9 +52,15 @@ try {
     $lines = ($out -split "`n") | Where-Object {
         $_ -match ': (error|warning) [A-Z]+[0-9]+' -or $_ -match '^\s*[1-9][0-9]* (Warning|Error)\(s\)'
     }
+    $code = $LASTEXITCODE
     if ($lines.Count -gt 0) {
         $lines | Select-Object -First 20 | ForEach-Object { Write-Host ("  " + $_.Trim()) }
         Fail "构建有错误或警告"
+    }
+    # 兜底：某些失败（例如 MSBuild 自身的异常页）不会留下 "error CSxxxx" 形状的行，
+    # 只靠文本过滤会漏判 —— 退出码不为 0 一律算失败。
+    if ($code -ne 0) {
+        Fail ("dotnet build 退出码 " + $code)
     }
 } finally {
     Pop-Location

@@ -15,9 +15,10 @@ namespace ClueDetail.Features.Host.ClueMerge
         /// </summary>
         /// <remarks>
         /// <para>
-        /// <b>只在配置不是 30 时接管</b>（30 = 原版 ⇒ 直接放行）。接管时逐字复刻 0.1.18
+        /// <b>总是接管</b>（2026-10-20 起；原版谓词不看污染标记，会把真实记录与匿名记录并成一条）。接管时逐字复刻 0.1.18
         /// <c>Device.RecordLastUsingPlayer</c>（:166386-166440），包括：
-        /// 阶段守卫、<c>WhatType != WNone</c>、身份映射（<c>Anonymity→0 / Mastermind→11037 / Black→66613</c>）、
+        /// 阶段守卫、<c>WhatType != WNone</c>、身份映射（<c>Anonymity→0</c>；嫁祸角色取
+        /// <see cref="IdentityPlaceholder"/>，0.2.0 没有 Mastermind/Black 两个 state）、
         /// 合并分支的 <c>S_REMOVE_CLUE</c>（旧副本）→ 改 <c>Time</c> → <c>S_ADD_CLUE</c>（新副本）顺序，
         /// 以及给触发者发 <c>S_LEFT_CLUE{RoleFace}</c>。
         /// </para>
@@ -72,12 +73,14 @@ namespace ClueDetail.Features.Host.ClueMerge
                 try
                 {
                     // 真实操作者：103 写的就是它，SamePollution 必须拿同一个值去比，
-                    // 不能用下面映射后的 playerId（那可能是 0 / 11037 / 66613）。
+                    // 不能用下面映射后的 playerId（那可能是 0 / 11037 / 11038）。
                     int realOwner = player.PublicInfo.PlayerId;
                     int playerId = player.PublicInfo.PlayerId;
                     // 0.2.0 删了 EWhatState.Mastermind/Black：嫁祸角色由 ShadowSabotage 写入旁路。
+                    // ⚠️ 只读、不清零：清零在入口（ShadowSabotage.IdentityPolluteHook 的 Prefix，
+                    // Priority.First）。在这里清零会让本方法读不到 —— RecordDetail 的 Prefix（默认优先级）
+                    // 先跑，已经读过一次。
                     int placeholderId = IdentityPlaceholder.CurrentId;
-                    IdentityPlaceholder.CurrentId = 0;      // 一次性消费
                     if (state == Define.EWhatState.Anonymity)
                     {
                         playerId = 0;
