@@ -504,6 +504,15 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     死者仍可搜索；`ReplayMode=Auto` 自动跳过
     捉迷藏 EndReplay 激活的对局，`ForceVanilla` 在 HS 激活时也让步。磁带 key 保持到侦探阶段，
     `CleanupAll` 不清。机制、锚点、边界见 `docs/DT陷阱.md`。
+29. **整房间线索（RoomScan，Host，默认关闭）**（2026-11-27 定案，待实机）：`Features/Host/RoomScan/`。
+    挂 `Server.Game.DeviceManager.Scan`(Player,int) 的 Postfix（先复刻原版三道门再补发）。
+    **下发 = 逐条 `S_ADD_CLUE` + 一条 `S_SCAN_DEVICE`（纯服务端，客户端零改动）**：
+    0.2.0 的扫描面板只认 `Handle_S_SCAN_DEVICE`(:58118) → `TakeDeviceClue`(:38490) →
+    `TabletManager.ScanDevice`(:45790) → `UI_ScannerPopup.ShowDeviceClue`(:64138)；
+    `S_ADD_CLUE`(:57021) 只写 `ClueMirror`、`S_ADD_MY_CLUES` 只进平板列表，两者都进不了面板。
+    ⚠️ `ScanDevice` 是**替换**语义（先 `ClearFeed` 再重播）⇒ 补发包必须把**被测设备自己**也带上，
+    否则第二包会把原版刚播的当前设备线索清掉。机制与行号见 `docs/整房间线索.md` §4。
+
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）
