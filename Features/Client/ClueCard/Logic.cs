@@ -77,6 +77,12 @@ namespace ClueDetail.Features.Client.ClueCard
 
         public bool WhenTextActive;
 
+        /// <summary>这一行的根节点（收集「原版角色线索整句」时要扫整棵树）。</summary>
+        public Transform Root;
+
+        /// <summary>悬浮期间被我们压掉的原版整句文本（退出悬浮时按它恢复）。</summary>
+        public readonly List<TMP_Text> HiddenOriginalSentences = new List<TMP_Text>();
+
         private void Awake()
         {
             Live.Add(this);
@@ -123,6 +129,21 @@ namespace ClueDetail.Features.Client.ClueCard
         /// <summary>补出来的整句文本框节点名。</summary>
         public const string SentenceNodeName = "ClueDetailSentence";
 
+        /// <summary>
+        /// 原版「角色线索整句」的节点名 —— 悬浮时也要一起压掉，否则两句叠字。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.0 <c>UI_ClueSubItem.FillText</c>（:125078）开头就调 <c>SetSpecial</c>（:125116）：
+        /// <c>Define.IsSpecialClue</c>（:136257，= <c>IsRoleClueId</c>，0.2.0 只认 11037 / 11038，:136243）
+        /// 为真时，它把房间卡 / 房间名 / 分隔线 / 时间四格全 <c>SetActive(false)</c>（:125131-125134），
+        /// 并在 <c>GetObject(1)</c>（= prefab 里的 <c>Clue</c> 节点）下建一个**常显整句**
+        /// <c>SpecialSentenceText</c>（478×76 @ +45，:124783-124808，文本 = <c>Util.FormatSpecialClue</c>）。
+        /// 它既不在 <c>ClueIconParent</c>（<see cref="ClueCardExtra.IconNodes"/> 的收集容器）里，
+        /// 也不是 <c>GetImage(2)/GetText(1)/GetText(2)</c> 那三格 ⇒ 两张隐藏网都罩不到它。
+        /// 实机症状：悬浮角色线索（例：「证据被销毁」= 11038）时，我们的整句与原版那句叠在一起。
+        /// </remarks>
+        public const string OriginalSentenceNodeName = "SpecialSentenceText";
+
         /// <summary>整句文本框的高度（= 旧版详情句节点 ClueText 的 100，宽度默认同为 350）。</summary>
         private const float SentenceHeight = 100f;
 
@@ -167,6 +188,14 @@ namespace ClueDetail.Features.Client.ClueCard
             ApplyLayout(extra, clue.IsStatement);
             FillWhatCard(extra, clue);
             FillSentence(extra, clue);
+
+            // 原版每次 FillText 都会按「是不是角色线索」重排那三格的显隐（SetSpecial），
+            // 而同一个实例会在角色行 / 普通行之间复用 ⇒ 原始状态必须每行重记一次。
+            // 只在**非悬浮**时记：悬浮时这三格正被我们强制关着，记下来就永远是 false。
+            if (!extra.Hovering)
+            {
+                SnapshotCells(extra);
+            }
 
             // 版式与内容都刷新完之后，按「鼠标此刻在不在这一行上」把显隐对齐一次。
             SetHover(extra, extra.Hovering);
@@ -260,14 +289,13 @@ namespace ClueDetail.Features.Client.ClueCard
             RectTransform whereImage = roomImage.rectTransform;
             RectTransform whereText = roomText.rectTransform;
             RectTransform whenRect = whenText.rectTransform;
+            extra.Root = item.transform;
             extra.WhereImage = whereImage;
             extra.SubmitRect = FindDeep(item.transform, "PropositionButton") as RectTransform;
             extra.WhereText = whereText;
             extra.WhenText = whenRect;
             extra.Line = null;
-            extra.WhereImageActive = whereImage.gameObject.activeSelf;
-            extra.WhereTextActive = whereText.gameObject.activeSelf;
-            extra.WhenTextActive = whenRect.gameObject.activeSelf;
+            SnapshotCells(extra);
 
             GameObject what = UnityEngine.Object.Instantiate(whereImage.gameObject, content);
             what.name = WhatNodeName;
@@ -372,6 +400,8 @@ namespace ClueDetail.Features.Client.ClueCard
             extra.SentenceRect = null;
             extra.IconNodes = new GameObject[0];
             extra.IconActive = null;
+            HideOriginalSentence(extra, false);
+            extra.Root = null;
             extra.WhereImage = null;
             extra.SubmitRect = null;
             extra.WhereText = null;
@@ -725,8 +755,9 @@ namespace ClueDetail.Features.Client.ClueCard
                 }
             }
 
-            // 0.2.0 的 GetText(1)/GetText(2)/GetImage(2) 不一定都在 content 下（索引绑定的层级与旧 prefab 不同），
-            // 只靠 IconNodes 会漏掉时间/房间名，整句就会和原版文字叠在一起。这里显式处理这三格。
+            // 0.2.0 的 GetText(1)/GetText(2)/GetImage(2) 是**名字绑定**的三个节点（ClueWhereImage /
+            // ClueWhereText / ClueWhenText），本来就在 IconNodes 里；这里再显式处理一遍是冗余保险
+            // （防以后 prefab 把它们挪出 ClueIconParent）。三格状态见 SnapshotCells。
             if (extra.WhereImage != null)
             {
                 extra.WhereImage.gameObject.SetActive(extra.WhereImageActive && !showSentence);
@@ -742,11 +773,95 @@ namespace ClueDetail.Features.Client.ClueCard
                 extra.WhenText.gameObject.SetActive(extra.WhenTextActive && !showSentence);
             }
 
+            // 原版「角色线索整句」（Clue 节点下的 SpecialSentenceText）不在上面任何一张网里 ——
+            // 它才是「整句与原版文字叠字」的真凶（见 OriginalSentenceNodeName 的说明）。
+            HideOriginalSentence(extra, showSentence);
+
             if (extra.Sentence != null)
             {
                 extra.Sentence.gameObject.SetActive(showSentence);
             }
         }
+
+        /// <summary>重记原版三格（房间卡 / 房间名 / 时间）此刻的激活状态。</summary>
+        /// <remarks>
+        /// 为什么不能只在 <see cref="Build"/> 里记一次：同一个 <c>UI_ClueSubItem</c> 实例会在
+        /// **角色线索行与普通线索行之间复用**，原版 <c>SetSpecial</c>（0.2.0 :125116）对角色线索会
+        /// 把这三格关掉、对普通线索再打开。只记一次 ⇒ 退出悬浮时按错的状态恢复
+        /// （正常线索的时间被永久藏掉，或角色线索的四格被错误打开）。
+        /// </remarks>
+        private static void SnapshotCells(ClueCardExtra extra)
+        {
+            if (extra.WhereImage != null)
+            {
+                extra.WhereImageActive = extra.WhereImage.gameObject.activeSelf;
+            }
+
+            if (extra.WhereText != null)
+            {
+                extra.WhereTextActive = extra.WhereText.gameObject.activeSelf;
+            }
+
+            if (extra.WhenText != null)
+            {
+                extra.WhenTextActive = extra.WhenText.gameObject.activeSelf;
+            }
+        }
+
+        /// <summary>
+        /// 悬浮显示整句时，把原版自带的「角色线索整句」压掉；退出悬浮时恢复。
+        /// </summary>
+        /// <remarks>
+        /// 压的是 **TMP_Text 组件的 <c>enabled</c>**，不是 GameObject：
+        /// 原版对 <c>SpecialSentenceText</c> 只管 <c>gameObject.SetActive(special)</c>（0.2.0 :125124），
+        /// 从不动组件的 enabled ⇒ 我们开关 enabled 不会和原版的状态机打架；
+        /// 且节点是**懒创建**的（第一条角色线索才建，:125120），所以每次悬浮都重新扫一遍。
+        /// </remarks>
+        private static void HideOriginalSentence(ClueCardExtra extra, bool hide)
+        {
+            if (!hide)
+            {
+                for (int i = 0; i < extra.HiddenOriginalSentences.Count; i++)
+                {
+                    TMP_Text text = extra.HiddenOriginalSentences[i];
+                    if (text != null)
+                    {
+                        text.enabled = true;
+                    }
+                }
+
+                extra.HiddenOriginalSentences.Clear();
+                return;
+            }
+
+            // 悬浮期间 Apply 会被反复调到（原版每次 FillText 后都会重排），已经压过就不再重复收集。
+            if (extra.HiddenOriginalSentences.Count > 0 || extra.Root == null)
+            {
+                return;
+            }
+
+            TMP_Text[] texts = extra.Root.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                TMP_Text text = texts[i];
+                if (text == null || text.name != OriginalSentenceNodeName || !text.enabled)
+                {
+                    continue;
+                }
+
+                text.enabled = false;
+                extra.HiddenOriginalSentences.Add(text);
+
+                if (!_originalSentenceLogged)
+                {
+                    _originalSentenceLogged = true;
+                    global::ClueDetail.Core.Log.Info(
+                        "线索卡片：悬浮时压掉原版角色线索整句（SpecialSentenceText），不再与本模块整句叠字。");
+                }
+            }
+        }
+
+        private static bool _originalSentenceLogged;
 
         // ══════════════════ 小工具 ══════════════════
 
