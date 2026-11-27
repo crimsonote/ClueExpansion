@@ -513,6 +513,14 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     ⚠️ `ScanDevice` 是**替换**语义（先 `ClearFeed` 再重播）⇒ 补发包必须把**被测设备自己**也带上，
     否则第二包会把原版刚播的当前设备线索清掉。机制与行号见 `docs/整房间线索.md` §4。
 
+30. **剪影（Timeline）适配**（2026-11-28，待实机）：`#if TIMELINE` 重新启用（csproj `HasTimeline` 默认 true），
+    只恢复 1（`Core/Timeline/Pipeline`，挂 `Send/OnSurvivalTick/Clear`）+ 3（`ShadowSabotage.TimelineMirrorHook`，
+    挂 0.2.0 private `Capture`，字符串名）；`ShootReminder` 默认关，`TimelineReplayDelayHook` 用 `TIMELINE_REPLAY` 隔离。
+    新增三个开关：`[ClueTimelineMirror]`（剪影镜子改写）、`[ClueTrapSilhouette]`（机关死亡帧不出凶手刀：
+    `DTTrap/Death.Trigger` 登记，`Capture` Postfix 清 `Killer/State=Attack/持刀`，保留受害者倒地剪影与红标）、
+    `[ClueTimelineClear]`（调查阶段开始后重发冲突帧：未报告尸体的 `AttackTime` 改到自己格，让客户端
+    `TryGetHiddenWindow` 只挑自己格，避免覆盖已报告尸体的 `_removed` 清晰格；`LogOnly` 可调试）。
+    0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）
