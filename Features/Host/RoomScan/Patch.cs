@@ -103,7 +103,7 @@ namespace ClueDetail.Features.Host.RoomScan
         private static void Expand(ServerGameDeviceManager dm, ServerGamePlayer player, Server.Game.Device scanned)
         {
             HashSet<int> rooms = RoomsFor(scanned.RoomID);
-            var batch = new S_ADD_MY_CLUES();
+            var batch = new S_SCAN_DEVICE();
             int sent = 0;
             int devices = 0;
 
@@ -165,6 +165,10 @@ namespace ClueDetail.Features.Host.RoomScan
 
             if (batch.InfoList.Count > 0)
             {
+                // ⚠️ 纯服务端：用原版 S_SCAN_DEVICE 让**原版客户端**把它显示到扫描面板，
+                // 客户端不加任何补丁。TakeDeviceClue(:38490) 自己 AlreadyExistClue 去重，
+                // 然后 ScanDevice 显示；每条线索的 S_ADD_CLUE 已在前面发过，ClueMirror 里
+                // 有正确的 DeviceId，活动卡面按镜像反查。
                 player.Session.Send(batch);
             }
 
