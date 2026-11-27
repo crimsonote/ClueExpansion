@@ -203,13 +203,12 @@ namespace ClueDetail.Features.Host.GameChat
                 return Managers.GetText("WhoSomeone");     // 兼容旧数据（真值仍写着 0）
             }
 
-            if (ClueIds.IsMastermindClue(playerId))
+            if (ClueIds.IsRoleClue(playerId))
             {
-                // 11037 / 11038。0.2.0 把黑方与黑幕的「销毁了证据」合并成 11038、删掉了 66613
-                // （Define.IsRoleClueId :136243 只认这两个），客户端 UI 对角色线索一视同仁
-                // （FillText :125089-125091 都给 Black_SD）⇒ 这里只能统一按黑幕显示。
-                // 原来的 66613 → WhoBlack 分支已无 id 可用，删掉（顺带少依赖一个可能已删的文本键）。
-                return Managers.GetText("WhoMastermind");
+                // 11037 / 11038 是原版角色线索，客户端 UI 一律显示「某人」
+                //（UI_ClueSubItem.GetWhoText :125137 → WhoSomeone；Language 表只有 Who / WhoMe / WhoSomeone，
+                // 没有 WhoMastermind / WhoBlack —— 用它们会 GetText 返回键名并报错，实机截图里出现过「WhoMastermind在…」）。
+                return Managers.GetText("WhoSomeone");
             }
 
             return NameOf(playerId);
