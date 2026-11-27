@@ -657,6 +657,12 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 return false;
             }
 
+            // 角色线索（11037/11038）是原版产物，出站时保持原样（不按 103 改成真名、不套冻结时刻）。
+            if (Define.IsRoleClueId(info.PlayerId))
+            {
+                return false;
+            }
+
             int display = ClueDetail.Core.UnknownFields.GetDisplayTime(info);
             int owner = ClueDetail.Core.UnknownFields.GetRealOwner(info);
 
@@ -709,6 +715,13 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 var info = src[i];
                 if (info == null)
                 {
+                    continue;
+                }
+
+                // 角色线索保持原版（见 TryRewriteClue 的豁免）。
+                if (Define.IsRoleClueId(info.PlayerId))
+                {
+                    dst.Add(info);
                     continue;
                 }
 

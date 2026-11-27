@@ -400,6 +400,14 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                     continue;
                 }
 
+                // 角色线索（11037 断电 / 11038 销毁证据）是原版产物，不参与身份/时间污染：
+                // 0.2.0 断电只写 11037，同一秒同房间的普通线索会触发本方法，
+                // 不豁免的话 11037 会被补上 103=真实当事人，出站时被 Wire 改写成真名。
+                if (Define.IsRoleClueId(info.PlayerId))
+                {
+                    continue;
+                }
+
                 if (timeOn)
                 {
                     UnknownFields.SetDisplayTime(info, frozen);
@@ -464,7 +472,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         internal static void StampOne(
             PropositionInfo info, int owner, bool timeOn, bool identityOn, int frozen)
         {
-            if (info == null)
+            if (info == null || Define.IsRoleClueId(info.PlayerId))
             {
                 return;
             }
