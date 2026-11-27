@@ -51,12 +51,13 @@ namespace ClueDetail.Features.Host.GameChat
         /// <summary>会议开局报告末尾是否追加“已搜索尸体的死亡信息”。</summary>
         public static ConfigEntry<bool> DeathSummary { get; private set; }
 
-        /// <summary>单条聊天消息最多渲染 3 行（原版聊天预制体的行数上限）。</summary>
+        /// <summary>单条聊天消息最多渲染 2 行（0.2.0 <c>TrialChatEntry.MAX_LINES = 2</c>，:96930）。</summary>
         /// <remarks>
-        /// 与捉迷藏的 <c>MaxLinesPerMessage = 3</c> 是同一条硬约束：超了会被截断或撑破布局，
-        /// 所以长文本必须按 3 行一段拆成多条消息依次发。
+        /// 0.2.0 的聊天面板改成了 <c>UI_TrialChat</c> / <c>TrialChatEntry</c>：气泡最多 2 行，
+        /// 超过 2 行会**自动缩字号（18→16）并加省略号**（<c>SetInfo</c> :97065-97072），
+        /// 不会撑破布局，但会丢字。所以命令回执仍要主动按 2 行一段拆成多条消息。
         /// </remarks>
-        internal const int MaxLinesPerMessage = 3;
+        internal const int MaxLinesPerMessage = 2;
 
         internal static bool DeathSummaryEnabled => DeathSummary == null || DeathSummary.Value;
 
@@ -65,11 +66,12 @@ namespace ClueDetail.Features.Host.GameChat
             MaxLineWidth = config.Bind(
                 section,
                 "MaxLineWidth",
-                50,
+                42,
                 new ConfigDescription(
                     "一条线索最多显示多宽（中文算 2、ASCII 算 1）。超出的部分会折到下一行，\n" +
-                    "折出来的行同样计入「每条消息最多 3 行」的上限。\n" +
-                    "气泡放不下的行会被原版 TMP 直接截断，所以这个值不宜超过气泡实际宽度。",
+                    "折出来的行同样计入「每条消息最多 2 行」的上限。\n" +
+                    "0.2.0 气泡文本区宽 380px、字号 18（TrialChatEntry.TEXT_MAX_WIDTH :96928），\n" +
+                    "中文约 21 字 ≈ 42 个半角单位；设得更大只会让气泡触发缩字+省略号。",
                     new AcceptableValueRange<int>(20, 200)));
 
             DeathSummary = config.Bind(
