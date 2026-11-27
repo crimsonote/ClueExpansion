@@ -139,11 +139,11 @@ namespace ClueDetail.Features.Host.RoomScan
                         continue;
                     }
 
-                    // 已经收到过（含这一次扫描里别的设备）：Add 返回 false ⇒ 跳过，顺便完成登记。
-                    if (!player.ReceivedClues.Add(Define.ClueKey(info)))
-                    {
-                        continue;
-                    }
+                    // ⚠️ 不能拿 Player.ReceivedClues 当「跳过」判据：原版 Device.Scan 扫**任何**
+                    // 设备都会把该设备的线索登记进去（:215671-215674）。玩家先扫过同房间另一台，
+                    // 那些线索就已经在表里 ⇒ 这里全部被跳过、一条都补不出去（实机症状：只收到
+                    // 当前设备的线索）。客户端 Handle_S_ADD_MY_CLUES → ClueManager.AddClue 自带
+                    // AlreadyExistClue(playerId,roomId,time) 去重，重复发不会重复入列。
 
                     player.Session.Send(new S_ADD_CLUE
                     {
