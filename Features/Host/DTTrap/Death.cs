@@ -3,6 +3,7 @@ using ServerDeadlyTrickStage = Server.Game.DeadlyTrickStage;
 using ServerDevice = Server.Game.Device;
 using ServerGamePlayer = Server.Game.Player;
 using ServerGameRoom = Server.Game.GameRoom;
+using ServerTimeManager = Server.Game.TimeManager;
 using ServerWarp = Server.Game.Warp;
 
 namespace ClueDetail.Features.Host.DTTrap
@@ -24,6 +25,11 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 return;
             }
+
+            // 剪影：把机关致死登记下来，Capture 的 Postfix 据此把“凶手出刀”剪影换回当事人。
+            global::ClueDetail.Features.Host.TrapSilhouette.TrapSilhouetteFeature.Remember(
+                victim.PublicInfo.PlayerId,
+                ServerTimeManager.Instance != null ? ServerTimeManager.Instance.SurviveTime : 0);
 
             // OnDeadMurder -> CreateHiddenCorpse 会解引用 black（记录尸体元数据 / 脚步），
             // 不能传 null；传真正的黑，但 S_DEADLY_TRICK 的 AttackerId 仍为 0（不演黑的动作）。

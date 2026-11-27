@@ -22,7 +22,7 @@ namespace ClueDetail.Features.Host.ShootReminder
         "ClueShootReminder",
         "回放拍摄提醒：每 10 分钟一次拍摄（每局有 0–10 的随机起始偏移），" +
         "命中每小时第 2 次时给黑方 / 黑幕发一次全屏变暗（可配置为所有人）。与时钟破坏无关。",
-        defaultEnabled: true,
+        defaultEnabled: false,
         side: FeatureSide.Host)]
     internal partial class ShootReminderFeature
     {

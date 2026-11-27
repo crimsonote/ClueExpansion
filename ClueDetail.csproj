@@ -2,7 +2,7 @@
 
     <PropertyGroup>
     <!-- 0.1.21 删除了回放时间线系统；回放代码用 #if TIMELINE 保留，-p:HasTimeline=true 可重新启用。 -->
-    <HasTimeline Condition="'$(HasTimeline)' == ''">false</HasTimeline>
+    <HasTimeline Condition="'$(HasTimeline)' == ''">true</HasTimeline>
   </PropertyGroup>
   <PropertyGroup Condition="'$(HasTimeline)' == 'true'">
     <DefineConstants>$(DefineConstants);TIMELINE</DefineConstants>

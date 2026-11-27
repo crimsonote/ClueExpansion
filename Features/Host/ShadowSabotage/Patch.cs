@@ -238,9 +238,9 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                     QuenchImpossibleMirrors();
 
                     // 兜底：时钟一直没修好、直接进调查阶段时，把攒下的回放帧补发出去。
-#if TIMELINE
+#if TIMELINE_REPLAY
                     TimelineReplayDelayHook.Flush();
-#endif   // TIMELINE
+#endif   // TIMELINE_REPLAY
                 }
                 catch (global::System.Exception ex)
                 {
@@ -671,6 +671,9 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             private static void Postfix(TimelineFrame __result)
             {
                 if (!FeatureLoader.Enabled<ShadowSabotageFeature>()) return;
+                if (!FeatureLoader.Enabled<ClueDetail.Features.Host.TimelineMirror.TimelineMirrorFeature>()) return;
+                if (ClueDetail.Features.Host.TimelineMirror.TimelineMirrorFeature.RewriteMirror != null
+                    && !ClueDetail.Features.Host.TimelineMirror.TimelineMirrorFeature.RewriteMirror.Value) return;
 
                 try
                 {
@@ -806,6 +809,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             }
         }
 
+        #if TIMELINE_REPLAY   // 时钟破坏期缓存/打乱补发：本次不启用，用独立宏隔离
         /// <summary>
         /// 时钟破坏期间的回放：先缓存、修复完成或进入调查阶段时整体打乱后补发。
         /// </summary>
@@ -1165,6 +1169,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 TimelineReplayDelayHook.OnClear();
             }
         }
+        #endif   // TIMELINE_REPLAY
 #endif   // TIMELINE
     }
 }
