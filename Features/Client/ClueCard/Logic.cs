@@ -70,6 +70,13 @@ namespace ClueDetail.Features.Client.ClueCard
 
         public RectTransform Line;
 
+        /// <summary>原版三格（房间卡 / 房间名 / 时间）在 prefab 里的原始激活状态。</summary>
+        public bool WhereImageActive;
+
+        public bool WhereTextActive;
+
+        public bool WhenTextActive;
+
         private void Awake()
         {
             Live.Add(this);
@@ -258,6 +265,9 @@ namespace ClueDetail.Features.Client.ClueCard
             extra.WhereText = whereText;
             extra.WhenText = whenRect;
             extra.Line = null;
+            extra.WhereImageActive = whereImage.gameObject.activeSelf;
+            extra.WhereTextActive = whereText.gameObject.activeSelf;
+            extra.WhenTextActive = whenRect.gameObject.activeSelf;
 
             GameObject what = UnityEngine.Object.Instantiate(whereImage.gameObject, content);
             what.name = WhatNodeName;
@@ -713,6 +723,23 @@ namespace ClueDetail.Features.Client.ClueCard
                     bool wasActive = extra.IconActive == null || i >= extra.IconActive.Length || extra.IconActive[i];
                     extra.IconNodes[i].SetActive(wasActive && !showSentence);
                 }
+            }
+
+            // 0.2.0 的 GetText(1)/GetText(2)/GetImage(2) 不一定都在 content 下（索引绑定的层级与旧 prefab 不同），
+            // 只靠 IconNodes 会漏掉时间/房间名，整句就会和原版文字叠在一起。这里显式处理这三格。
+            if (extra.WhereImage != null)
+            {
+                extra.WhereImage.gameObject.SetActive(extra.WhereImageActive && !showSentence);
+            }
+
+            if (extra.WhereText != null)
+            {
+                extra.WhereText.gameObject.SetActive(extra.WhereTextActive && !showSentence);
+            }
+
+            if (extra.WhenText != null)
+            {
+                extra.WhenText.gameObject.SetActive(extra.WhenTextActive && !showSentence);
             }
 
             if (extra.Sentence != null)
