@@ -93,6 +93,16 @@ namespace ClueDetail.Features.Client.ClueCard
         /// <summary>整句的水平对齐：Left / Center / Right（大小写不敏感）。</summary>
         public static ConfigEntry<string> SentenceAlignment { get; private set; }
 
+        /// <summary>
+        /// 角色线索（11037/11038）是否按普通线索行渲染。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.0 的 <c>SetSpecial</c> 对角色线索隐藏房间卡/房间名/分隔线/时间，只显示
+        /// <c>SpecialSentenceText</c> 整句。打开本项后，角色线索行改回普通行样式
+        /// （头像 + 房间名 + 时间 + 活动卡面），整句只在悬浮时出现。
+        /// </remarks>
+        public static ConfigEntry<bool> RoleClueAsNormal { get; private set; }
+
         public static void Bind(ConfigFile config, string section)
         {
             ShowWhatCard = config.Bind(
@@ -233,6 +243,14 @@ namespace ClueDetail.Features.Client.ClueCard
                 "SentenceAlignment",
                 "Left",
                 "整句的水平对齐：Left / Center / Right（大小写不敏感，认不出就用 Left）。旧版就是 Left。");
+
+            RoleClueAsNormal = config.Bind(
+                section,
+                "RoleClueAsNormal",
+                true,
+                "角色线索（11037「切断了电力」/ 11038「销毁了证据」）是否按普通线索行渲染。\n" +
+                "true = 隐藏原版整句卡片，改回「头像 + 房间名 + 时间 + 活动卡面」的普通行样式；\n" +
+                "false = 保持原版整句卡片。");
 
             MigrateLegacyDefaults(config);
         }

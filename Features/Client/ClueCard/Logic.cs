@@ -62,6 +62,12 @@ namespace ClueDetail.Features.Client.ClueCard
 
         public RectTransform WhenText;
 
+        /// <summary>分隔竖线（<c>GetImage(4)</c> = <c>ClueIconLine</c>）；角色线索按普通行渲染时要恢复它。</summary>
+        public RectTransform LineNode;
+
+        /// <summary>这一行是否被我们改成了「角色线索按普通行」渲染。</summary>
+        public bool RoleNormalized;
+
         
 
         /// <summary>「提出命题」按钮（旧版 136x64 @ +215；0.1.18 改成 100x80 @ +244）。</summary>
@@ -189,6 +195,16 @@ namespace ClueDetail.Features.Client.ClueCard
             FillWhatCard(extra, clue);
             FillSentence(extra, clue);
 
+            // 角色线索（11037/11038）按普通行渲染：原版 SetSpecial 刚刚把房间卡/房间名/
+            // 分隔线/时间四格关掉、只留整句，这里反向恢复，并让整句始终不出现。
+            extra.RoleNormalized = ClueCardFeature.RoleClueAsNormal != null
+                && ClueCardFeature.RoleClueAsNormal.Value
+                && Define.IsRoleClueId(clue.Info.PlayerId);
+            if (extra.RoleNormalized)
+            {
+                NormalizeRoleCells(extra);
+            }
+
             // 原版每次 FillText 都会按「是不是角色线索」重排那三格的显隐（SetSpecial），
             // 而同一个实例会在角色行 / 普通行之间复用 ⇒ 原始状态必须每行重记一次。
             // 只在**非悬浮**时记：悬浮时这三格正被我们强制关着，记下来就永远是 false。
@@ -271,6 +287,7 @@ namespace ClueDetail.Features.Client.ClueCard
             // 用 UI_Base 的 protected 索引访问器取「房间卡 / 房间名 / 时间」三格，再把前两格各克隆一份。
             var tv = Traverse.Create(item);
             Image roomImage = tv.Method("GetImage", 2).GetValue<Image>();
+            Image lineImage = tv.Method("GetImage", 4).GetValue<Image>();
             TMP_Text roomText = tv.Method("GetText", 1).GetValue<TMP_Text>();
             TMP_Text whenText = tv.Method("GetText", 2).GetValue<TMP_Text>();
             if (roomImage == null || roomText == null || whenText == null)
@@ -295,6 +312,7 @@ namespace ClueDetail.Features.Client.ClueCard
             extra.WhereText = whereText;
             extra.WhenText = whenRect;
             extra.Line = null;
+            extra.LineNode = lineImage != null ? lineImage.rectTransform : null;
             SnapshotCells(extra);
 
             GameObject what = UnityEngine.Object.Instantiate(whereImage.gameObject, content);
@@ -775,7 +793,8 @@ namespace ClueDetail.Features.Client.ClueCard
 
             // 原版「角色线索整句」（Clue 节点下的 SpecialSentenceText）不在上面任何一张网里 ——
             // 它才是「整句与原版文字叠字」的真凶（见 OriginalSentenceNodeName 的说明）。
-            HideOriginalSentence(extra, showSentence);
+            // 角色线索按普通行渲染时它必须**始终**不出现（不只是悬浮时）。
+            HideOriginalSentence(extra, extra.RoleNormalized || showSentence);
 
             if (extra.Sentence != null)
             {
@@ -805,6 +824,62 @@ namespace ClueDetail.Features.Client.ClueCard
             if (extra.WhenText != null)
             {
                 extra.WhenTextActive = extra.WhenText.gameObject.activeSelf;
+            }
+        }
+
+        /// <summary>
+        /// 角色线索按普通行渲染：把原版 <c>SetSpecial</c> 藏掉的四格恢复，让整句不再出现。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.0 <c>SetSpecial</c>（:125116-125135）对角色线索执行：
+        /// <c>GetImage(2)</c>/<c>GetText(1)</c>/<c>GetImage(4)</c>/<c>GetText(2)</c> 全部
+        /// <c>SetActive(false)</c>，只留 <c>SpecialSentenceText</c>。这里在 <c>FillText</c> 之后
+        /// 反向恢复四格，并按恢复后的状态重记 <see cref="ClueCardExtra.IconActive"/>，
+        /// 否则 <see cref="SetHover"/> 会按旧的 false 把它们再关掉。
+        /// </remarks>
+        private static void NormalizeRoleCells(ClueCardExtra extra)
+        {
+            HideOriginalSentence(extra, true);
+
+            if (extra.WhereImage != null)
+            {
+                extra.WhereImage.gameObject.SetActive(true);
+            }
+
+            if (extra.WhereText != null)
+            {
+                extra.WhereText.gameObject.SetActive(true);
+            }
+
+            if (extra.LineNode != null)
+            {
+                extra.LineNode.gameObject.SetActive(true);
+            }
+
+            if (extra.WhenText != null)
+            {
+                extra.WhenText.gameObject.SetActive(true);
+            }
+
+            RefreshIconActive(extra);
+        }
+
+        /// <summary>按各图标节点此刻的激活状态重记 <see cref="ClueCardExtra.IconActive"/>。</summary>
+        private static void RefreshIconActive(ClueCardExtra extra)
+        {
+            if (extra.IconNodes == null)
+            {
+                return;
+            }
+
+            if (extra.IconActive == null || extra.IconActive.Length != extra.IconNodes.Length)
+            {
+                extra.IconActive = new bool[extra.IconNodes.Length];
+            }
+
+            for (int i = 0; i < extra.IconNodes.Length; i++)
+            {
+                extra.IconActive[i] = extra.IconNodes[i] != null && extra.IconNodes[i].activeSelf;
             }
         }
 
