@@ -470,7 +470,10 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                         continue;
                     }
 
-                    bool dark = p.Color == EPlayerColor.Dark || p.Color == EPlayerColor.Black;
+                    bool dark = p.Color == EPlayerColor.Dark
+                        || (p.Color == EPlayerColor.Black
+                            && ShadowSabotageFeature.AllowBlackSabotage != null
+                            && ShadowSabotageFeature.AllowBlackSabotage.Value);
                     if (dark != toDark)
                     {
                         continue;
@@ -527,6 +530,12 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// —— 这就是「在地图上显示为电箱」。
         /// </para>
         /// </remarks>
+        /// <remarks>
+        /// ⚠️ 不调原版 <c>GameRoom.SendSabotageMission</c>：它对 <c>ScFusebox</c> 会**同时发给黑方**
+        /// （0.2.0 :223850 <c>Dark || (ScFusebox && Black)</c>）。黑方本来就能拉原版电闸，那是原版的
+        /// 收件口径；但我们的破坏点默认只允许黑幕拆，所以关闭 <c>AllowBlackSabotage</c> 时
+        /// 必须只发给黑幕，否则黑方会在地图上看到一个自己拆不了的「电箱」。
+        /// </remarks>
         internal static void SendPin(BreakerState state, BreakerDevice device, bool isAdd)
         {
             var room = Server.Game.GameRoom.Instance;
@@ -542,11 +551,32 @@ namespace ClueDetail.Features.Host.ShadowSabotage
 
             try
             {
-                room.SendSabotageMission(
-                    Protocol.ESchoolMission.ScFusebox,
-                    state.DeviceId,
-                    device.DeviceInfo.Pos,
-                    isAdd);
+                bool allowBlack = ShadowSabotageFeature.AllowBlackSabotage != null
+                    && ShadowSabotageFeature.AllowBlackSabotage.Value;
+
+                for (int i = 0; i < room.Players.Count; i++)
+                {
+                    var p = room.Players[i];
+                    if (p == null || p.PublicInfo == null || p.Session == null || !p.IsAlive)
+                    {
+                        continue;
+                    }
+
+                    bool target = p.Color == EPlayerColor.Dark
+                        || (allowBlack && p.Color == EPlayerColor.Black);
+                    if (!target)
+                    {
+                        continue;
+                    }
+
+                    p.Session.Send(new S_SABOTAGE_MISSION
+                    {
+                        MissionType = Protocol.ESchoolMission.ScFusebox,
+                        DeviceId = state.DeviceId,
+                        Pos = device.DeviceInfo.Pos.Clone(),
+                        IsAdd = isAdd,
+                    });
+                }
             }
             catch (global::System.Exception ex)
             {

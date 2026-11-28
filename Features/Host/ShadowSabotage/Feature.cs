@@ -224,7 +224,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 false,
                 "是否允许黑方（Black）也破坏时间/身份小熊。\n" +
                 "false = 只有黑幕（Dark）能拆（与原版拆电箱的守卫一致）；\n" +
-                "true = 黑方与黑幕都能拆，黑方破坏的线索记为 11038（销毁了证据）。");
+                "true = 黑方与黑幕都能拆，线索仍记 11037（「切断了电力」，与原版电箱的黑方口径一致）。");
 
             RepairClue = config.Bind(
                 section,

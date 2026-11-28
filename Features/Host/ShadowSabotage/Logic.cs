@@ -1637,10 +1637,11 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 int now = tm.SurviveTime;
                 int limitTime = global::ClueDetail.Core.ClueMergeWindow.LimitTime(now);  // 桶长可配置（默认 = 原版 30 秒口径，:166404）
 
-                // 黑方破坏记 11038（销毁了证据）；黑幕破坏记 11037（切断了电力）。
-                int clueId = player != null && player.Color == EPlayerColor.Black
-                    ? ClueIds.DestroyEvidenceId
-                    : ClueIds.SabotageId;
+                // 与黑幕一致：无论黑方还是黑幕破坏，记的都是 11037（「切断了电力」）。
+                // 依据是原版电箱 DisconnetCable（0.2.0 :214980-214993）：它允许 Black/Dark 两色，
+                // 但统一 RecordSpecialClue(player, 11037) —— 原版对「谁干的」不写角色 id，
+                // 11038 只属于「销毁了证据」那条行为，不是破坏电力。
+                int clueId = ClueIds.SabotageId;
 
                 PropositionInfo exist = null;
                 var list = device.ClueList;
