@@ -563,7 +563,9 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                     }
 
                     bool target = p.Color == EPlayerColor.Dark
-                        || (allowBlack && p.Color == EPlayerColor.Black);
+                        || (p.Color == EPlayerColor.Black && (allowBlack || !isAdd));
+                    // 撤图钉（!isAdd）时**总是**也发给黑方：即使现在 AllowBlackSabotage 已关，
+                    // 也要把之前（开关开启时）加给他的那根收回来，否则地图上会残留一个拆不掉的电箱。 
                     if (!target)
                     {
                         continue;
