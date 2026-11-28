@@ -601,7 +601,13 @@ namespace ClueDetail.Features.Host.ShadowSabotage
 
                 if (player.Color != EPlayerColor.Dark)
                 {
-                    return false;       // 未破坏时只有黑幕能拆
+                    // 未破坏时默认只有黑幕能拆；AllowBlackSabotage 打开后黑方也可以。
+                    if (player.Color != EPlayerColor.Black
+                        || ShadowSabotageFeature.AllowBlackSabotage == null
+                        || !ShadowSabotageFeature.AllowBlackSabotage.Value)
+                    {
+                        return false;
+                    }
                 }
             }
 
@@ -1254,6 +1260,13 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 // ⑤ 破坏结束 ⇒ 起 CD，到点重新派发（电闸与两个点一起恢复可破坏）。
                 ScheduleReload();
 
+                // ⑥ 修复完成：可选记录「修复者实名 + 电力被切断了」（照原版 ConnetCable 口径）。
+                if (ShadowSabotageFeature.RepairClue != null
+                    && ShadowSabotageFeature.RepairClue.Value)
+                {
+                    RecordRepairClue(device, state, player);
+                }
+
                 global::ClueDetail.Core.Log.Info(
                     $"破坏点[{KindName(state)}] 已修复：{PollutionSummary()}" +
                     $"将于 {ReloadSeconds} 秒后重新派发破坏窗口。");
@@ -1624,13 +1637,18 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 int now = tm.SurviveTime;
                 int limitTime = global::ClueDetail.Core.ClueMergeWindow.LimitTime(now);  // 桶长可配置（默认 = 原版 30 秒口径，:166404）
 
+                // 黑方破坏记 11038（销毁了证据）；黑幕破坏记 11037（切断了电力）。
+                int clueId = player != null && player.Color == EPlayerColor.Black
+                    ? ClueIds.DestroyEvidenceId
+                    : ClueIds.SabotageId;
+
                 PropositionInfo exist = null;
                 var list = device.ClueList;
                 for (int i = 0; i < list.Count; i++)
                 {
                     var x = list[i];
                     if (x != null && !x.Destroyed && x.Time >= limitTime
-                        && x.PlayerId == ClueIds.SabotageId)
+                        && x.PlayerId == clueId)
                     {
                         exist = x;
                         break;
@@ -1641,7 +1659,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 {
                     var fresh = new PropositionInfo
                     {
-                        PlayerId = ClueIds.SabotageId,   // 11037 = 黑幕 + 切断电力
+                        PlayerId = clueId,   // 11037 = 黑幕 + 切断电力；11038 = 黑方 + 销毁证据
                         Time = now,
                         RoomId = device.RoomID,
                     };
@@ -1677,6 +1695,81 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             catch (global::System.Exception ex)
             {
                 global::ClueDetail.Core.Log.Exception(ex, "破坏点：记录可调查线索失败。");
+            }
+        }
+
+        /// <summary>
+        /// 修复完成时记一条「修复者实名 + 电力被切断了」的线索。
+        /// </summary>
+        /// <remarks>
+        /// 照原版电箱的 <c>ConnetCable</c>（0.2.0 :214959-214978）→ <c>RecordLastUsingPlayer</c>
+        /// （:215742-215788）：写 <c>{PlayerId = 修复者真实 id, Time, RoomId}</c>。
+        /// 区别只有一点：破坏点设备刻意是 <c>WhatType = WNone</c>，客户端 <c>ClueWhat</c>
+        /// 拿不到活动，所以这里补未知字段 100 = <c>WFusebox</c>，让整句拼出「电力被切断了」。
+        /// </remarks>
+        private static void RecordRepairClue(BreakerDevice device, BreakerState state, ServerGamePlayer player)
+        {
+            var room = ServerGameRoom.Instance;
+            var tm = ServerTimeManager.Instance;
+            if (device == null || device.ClueList == null || room == null || tm == null || player == null
+                || player.PublicInfo == null)
+            {
+                return;
+            }
+
+            try
+            {
+                int now = tm.SurviveTime;
+                int limitTime = global::ClueDetail.Core.ClueMergeWindow.LimitTime(now);  // 同破坏线索的 30 秒窗口
+                int owner = player.PublicInfo.PlayerId;
+
+                PropositionInfo exist = null;
+                var list = device.ClueList;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var x = list[i];
+                    if (x != null && !x.Destroyed && x.Time >= limitTime && x.PlayerId == owner)
+                    {
+                        exist = x;
+                        break;
+                    }
+                }
+
+                if (exist == null)
+                {
+                    var fresh = new PropositionInfo
+                    {
+                        PlayerId = owner,
+                        Time = now,
+                        RoomId = device.RoomID,
+                    };
+                    UnknownFields.SetWhat(fresh, (int)EWhatType.WFusebox);
+                    list.Add(fresh);
+                    room.Broadcast(new S_ADD_CLUE { DeviceId = device.ID, Info = fresh.Clone() });
+                }
+                else
+                {
+                    var old = exist.Clone();
+                    list.Remove(exist);
+                    exist.Time = now;
+                    UnknownFields.SetWhat(exist, (int)EWhatType.WFusebox);
+                    list.Add(exist);
+                    room.Broadcast(new S_REMOVE_CLUE { DeviceId = device.ID, Info = old });
+                    room.Broadcast(new S_ADD_CLUE { DeviceId = device.ID, Info = exist.Clone() });
+                }
+
+                if (player.Session != null)
+                {
+                    player.Session.Send(new S_LEFT_CLUE { RoleFace = true });
+                }
+
+                global::ClueDetail.Core.Log.Info(
+                    $"破坏点[{KindName(state)}] 已记录修复者线索" +
+                    $"（玩家 {owner} / {now} 秒 / 房间 {device.RoomID}）。");
+            }
+            catch (global::System.Exception ex)
+            {
+                global::ClueDetail.Core.Log.Exception(ex, "破坏点：记录修复者线索失败。");
             }
         }
 

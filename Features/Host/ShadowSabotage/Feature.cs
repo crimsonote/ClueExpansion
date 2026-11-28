@@ -88,6 +88,12 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         /// </summary>
         public static ConfigEntry<bool> TimelineKeepAllFrames { get; private set; }
 
+        /// <summary>是否允许黑方（<c>Black</c>）也破坏时间/身份小熊；默认只有黑幕能拆。</summary>
+        public static ConfigEntry<bool> AllowBlackSabotage { get; private set; }
+
+        /// <summary>修复完成时是否额外记一条「修复者实名 + 电力被切断了」的线索。</summary>
+        public static ConfigEntry<bool> RepairClue { get; private set; }
+
         public static void Bind(ConfigFile config, string section)
         {
             PosIdentifyX = config.Bind(
@@ -211,6 +217,22 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 "时钟破坏期间被延迟的回放帧里，销毁帧（死亡帧 / firstHidden / firstHidden+10）怎么处理：\n" +
                 "true = 三帧全部原样保留，交给原版客户端划掉（观感最接近原版）；\n" +
                 "false = 只保留三个时间 key，死亡帧的内容参与轮选（避免从 --:-- 的格子认出作案内容）。");
+
+            AllowBlackSabotage = config.Bind(
+                section,
+                "AllowBlackSabotage",
+                false,
+                "是否允许黑方（Black）也破坏时间/身份小熊。\n" +
+                "false = 只有黑幕（Dark）能拆（与原版拆电箱的守卫一致）；\n" +
+                "true = 黑方与黑幕都能拆，黑方破坏的线索记为 11038（销毁了证据）。");
+
+            RepairClue = config.Bind(
+                section,
+                "RepairClue",
+                false,
+                "修复完成时是否额外记一条「修复者实名 + 电力被切断了」的线索。\n" +
+                "实现照原版电箱 ConnetCable → RecordLastUsingPlayer：写 {修复者, 时间, 房间}，\n" +
+                "并补未知字段 100 = WFusebox 让 ClueWhat 拼出「电力被切断了」（破坏点设备是 WNone）。");
 
 #if TIMELINE_REPLAY
             // 时钟污染对回放帧的缓存/打乱注册到回放管线（唯一挂点是 Core/Timeline/Pipeline）。

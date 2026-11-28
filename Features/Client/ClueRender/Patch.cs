@@ -1,6 +1,8 @@
 ﻿using ClueDetail.Core;
 using HarmonyLib;
 using Protocol;
+using System.Collections.Generic;
+using System.Reflection;
 using GameClueMirror = Server.Game.ClueMirror;
 
 namespace ClueDetail.Features.Client.ClueRender
@@ -262,6 +264,91 @@ namespace ClueDetail.Features.Client.ClueRender
 
                 int display = UnknownFields.GetDisplayTime(info);
                 return display != 0 ? 100000L + display : 0L;
+            }
+        }
+
+        /// <summary>
+        /// 房主本机也把 <c>S_ADD_CLUE</c> / <c>S_REMOVE_CLUE</c> 写进 <c>ClueMirror</c>。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.0 的 <c>Handle_S_ADD_CLUE</c>（:57021-57029）对房主直接跳过 <c>ClueMirror.Add</c>，
+        /// 房主的镜像因此永远为空。房主要走镜像预览，必须在这里补写。
+        /// <c>PacketHandler</c> 是 internal 类型（:56897），用字符串名 + <see cref="HarmonyTargetMethod"/>。
+        /// </remarks>
+        [HarmonyPatch]
+        internal static class HostMirrorHook
+        {
+            private static MethodBase TargetMethod()
+            {
+                return AccessTools.Method(
+                    AccessTools.TypeByName("PacketHandler"),
+                    "Handle_S_ADD_CLUE");
+            }
+
+            private static void Postfix(Packet packet)
+            {
+                if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (ClueRenderFeature.HostPreviewFromMirror == null
+                    || !ClueRenderFeature.HostPreviewFromMirror.Value) return;
+                if (Managers.Host == null || !Managers.Host.IsHost) return;
+                if (!(packet.Pkt is S_ADD_CLUE add))
+                {
+                    return;
+                }
+
+                GameClueMirror.Add(add.DeviceId, add.Info);
+            }
+        }
+
+        /// <summary>房主本机的 <c>S_REMOVE_CLUE</c> 也同步到 <c>ClueMirror</c>。</summary>
+        [HarmonyPatch]
+        internal static class HostMirrorRemoveHook
+        {
+            private static MethodBase TargetMethod()
+            {
+                return AccessTools.Method(
+                    AccessTools.TypeByName("PacketHandler"),
+                    "Handle_S_REMOVE_CLUE");
+            }
+
+            private static void Postfix(Packet packet)
+            {
+                if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (ClueRenderFeature.HostPreviewFromMirror == null
+                    || !ClueRenderFeature.HostPreviewFromMirror.Value) return;
+                if (Managers.Host == null || !Managers.Host.IsHost) return;
+                if (!(packet.Pkt is S_REMOVE_CLUE remove))
+                {
+                    return;
+                }
+
+                GameClueMirror.Remove(remove.DeviceId, remove.Info);
+            }
+        }
+
+        /// <summary>
+        /// 房主本机的设备线索预览改读 <c>ClueMirror</c>（已被 <c>Wire</c> 按破坏方式改写）。
+        /// </summary>
+        /// <remarks>
+        /// 原版 <c>DeviceBase.GetClues</c>（:5074-5086）的房主分支直接返回服务端
+        /// <c>ClueList</c> 真值；这里在镜像非空时替换成镜像，空时回退原返回值
+        /// （避免没有镜像的设备预览整片消失）。
+        /// </remarks>
+        [HarmonyPatch(typeof(DeviceBase), nameof(DeviceBase.GetClues))]
+        internal static class HostPreviewHook
+        {
+            private static void Postfix(DeviceBase __instance, ref IReadOnlyList<PropositionInfo> __result)
+            {
+                if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (ClueRenderFeature.HostPreviewFromMirror == null
+                    || !ClueRenderFeature.HostPreviewFromMirror.Value) return;
+                if (Managers.Host == null || !Managers.Host.IsHost) return;
+
+                IReadOnlyList<PropositionInfo> mirror = GameClueMirror.Get(__instance.ID);
+                if (mirror != null && mirror.Count > 0)
+                {
+                    __result = mirror;
+                }
             }
         }
     }

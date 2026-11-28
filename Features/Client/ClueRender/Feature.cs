@@ -44,6 +44,18 @@ namespace ClueDetail.Features.Client.ClueRender
         /// </remarks>
         public static ConfigEntry<bool> DistinctByActivity { get; private set; }
 
+        /// <summary>
+        /// 房主本机的设备线索预览是否改读本地镜像（<c>ClueMirror</c>）。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.0 的 <c>DeviceBase.GetClues</c>（:5074-5086）对房主直接返回服务端
+        /// <c>ClueList</c> 真值，而破坏点的时间/身份改写只发生在
+        /// <c>HostPeerSession.Send</c> 的出站副本上 ⇒ 房主预览会看到真实时刻与真实身份。
+        /// 打开本项后房主也读 <c>ClueMirror</c>（由 <c>Handle_S_ADD_CLUE</c> 补写），
+        /// 预览与远端一致。
+        /// </remarks>
+        public static ConfigEntry<bool> HostPreviewFromMirror { get; private set; }
+
         public static void Bind(ConfigFile config, string section)
         {
             SelfCapture.Enabled = config.Bind(
@@ -71,6 +83,15 @@ namespace ClueDetail.Features.Client.ClueRender
                 "在日志里打印每条线索的详细活动**是从哪一级拿到的**（包内未知字段 / 房主旁路表 /\n" +
                 "设备关联 / 房间唯一设备 / 房间有几种设备 / 房间无设备 / 本局禁用），以及房主侧的下发命中情况。\n" +
                 "只用于排查「卡片显示的活动不对、悬浮整句里没有活动」这类问题；每条链路最多 40 行。").Value;
+
+            HostPreviewFromMirror = config.Bind(
+                section,
+                "HostPreviewFromMirror",
+                true,
+                "房主本机的设备线索预览是否改读本地镜像（ClueMirror）。\n" +
+                "0.2.0 的 DeviceBase.GetClues 对房主直接返回服务端 ClueList 真值，而时间/身份污染\n" +
+                "只在 HostPeerSession.Send 的出站副本上改写 ⇒ 房主预览会看到真实时刻与真实身份。\n" +
+                "true = 房主也读镜像（与远端一致：时间冻结、除自己外显示占位符）；false = 原版真值。");
         }
     }
 }
