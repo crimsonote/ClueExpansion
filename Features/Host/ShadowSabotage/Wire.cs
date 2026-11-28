@@ -516,74 +516,69 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         }
 
         /// <summary>
-        /// 给**黑幕**加 / 撤这个破坏点的「电闸」图钉与平板条目。
+        /// 给黑幕（以及开关开启时的黑方）加 / 撤这个破坏点的「电闸」图钉与平板条目。
         /// </summary>
         /// <remarks>
         /// <para>
-        /// 走原版 <c>GameRoom.SendSabotageMission</c>（0.1.18 :174389）—— 它**只发给
-        /// <c>GameRoom.MasterMind</c>**，正是我们要的口径（其余人在地图上什么都看不到）。
+        /// 自己逐人发，不调 <c>GameRoom.SendSabotageMission</c>：0.2.0 的它对 <c>ScFusebox</c>
+        /// 是 <c>Dark || (ScFusebox &amp;&amp; Black)</c>（:223850），既无法按
+        /// <see cref="ShadowSabotageFeature.AllowBlackSabotage"/> 收紧，也无法只补发给单人。
         /// </para>
         /// <para>
-        /// 客户端侧（:30968 / :52763）只是把 <c>deviceId</c> 当字典键与条目匹配用，
-        /// 不查任何设备表 ⇒ 传我们的自定义设备 ID 完全安全。
-        /// 而 <c>MissionType = ScFusebox</c> 会让它按电箱的 pin 类型与词条渲染
-        /// —— 这就是「在地图上显示为电箱」。
+        /// <b>收件口径（2026-11-28 用户定案）</b>：开关<b>关</b>时 = 旧版（0.1.18 只发黑幕）——
+        /// 黑方永远看不到、也拆不了；开关<b>开</b>时才加上黑方，并由
+        /// <c>DeviceManager.SendFuseboxSabotage</c> 的 Postfix 给「刚变黑」的人补发
+        /// （0.2.0 的黑方是拿刀后才赋值的，不是开局角色）。
         /// </para>
-        /// </remarks>
-        /// <remarks>
-        /// ⚠️ 不调原版 <c>GameRoom.SendSabotageMission</c>：它对 <c>ScFusebox</c> 会**同时发给黑方**
-        /// （0.2.0 :223850 <c>Dark || (ScFusebox && Black)</c>）。黑方本来就能拉原版电闸，那是原版的
-        /// 收件口径；但我们的破坏点默认只允许黑幕拆，所以关闭 <c>AllowBlackSabotage</c> 时
-        /// 必须只发给黑幕，否则黑方会在地图上看到一个自己拆不了的「电箱」。
         /// </remarks>
         internal static void SendPin(BreakerState state, BreakerDevice device, bool isAdd)
         {
             var room = Server.Game.GameRoom.Instance;
-            if (room == null || state == null || device == null || device.DeviceInfo == null)
+            if (room == null || room.Players == null || state == null || device == null
+                || device.DeviceInfo == null || device.DeviceInfo.Pos == null)
             {
                 return;
             }
 
-            if (device.DeviceInfo.Pos == null)
+            for (int i = 0; i < room.Players.Count; i++)
             {
-                return;
-            }
-
-            try
-            {
-                bool allowBlack = ShadowSabotageFeature.AllowBlackSabotage != null
-                    && ShadowSabotageFeature.AllowBlackSabotage.Value;
-
-                for (int i = 0; i < room.Players.Count; i++)
+                try
                 {
-                    var p = room.Players[i];
-                    if (p == null || p.PublicInfo == null || p.Session == null || !p.IsAlive)
-                    {
-                        continue;
-                    }
-
-                    bool target = p.Color == EPlayerColor.Dark
-                        || (p.Color == EPlayerColor.Black && (allowBlack || !isAdd));
-                    // 撤图钉（!isAdd）时**总是**也发给黑方：即使现在 AllowBlackSabotage 已关，
-                    // 也要把之前（开关开启时）加给他的那根收回来，否则地图上会残留一个拆不掉的电箱。 
-                    if (!target)
-                    {
-                        continue;
-                    }
-
-                    p.Session.Send(new S_SABOTAGE_MISSION
-                    {
-                        MissionType = Protocol.ESchoolMission.ScFusebox,
-                        DeviceId = state.DeviceId,
-                        Pos = device.DeviceInfo.Pos.Clone(),
-                        IsAdd = isAdd,
-                    });
+                    SendPinTo(room.Players[i], state, device, isAdd);
+                }
+                catch (global::System.Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Warn(
+                        $"破坏点：图钉{(isAdd ? "添加" : "撤除")}失败（{ex.Message}）。");
                 }
             }
-            catch (global::System.Exception ex)
+        }
+
+        /// <summary>给单个玩家加 / 撤破坏点图钉（<c>SendFuseboxSabotage</c> 的补发路径也用它）。</summary>
+        internal static void SendPinTo(
+            ServerGamePlayer p, BreakerState state, BreakerDevice device, bool isAdd)
+        {
+            if (p == null || p.PublicInfo == null || p.Session == null || !p.IsAlive)
             {
-                global::ClueDetail.Core.Log.Warn($"破坏点：图钉{(isAdd ? "添加" : "撤除")}失败（{ex.Message}）。");
+                return;
             }
+
+            bool allowBlack = ShadowSabotageFeature.AllowBlackSabotage != null
+                && ShadowSabotageFeature.AllowBlackSabotage.Value;
+            bool target = p.Color == EPlayerColor.Dark
+                || (p.Color == EPlayerColor.Black && allowBlack);
+            if (!target)
+            {
+                return;
+            }
+
+            p.Session.Send(new S_SABOTAGE_MISSION
+            {
+                MissionType = Protocol.ESchoolMission.ScFusebox,
+                DeviceId = state.DeviceId,
+                Pos = device.DeviceInfo.Pos.Clone(),
+                IsAdd = isAdd,
+            });
         }
 
         // ══════════════════ 时间污染：出站副本改写 ══════════════════

@@ -49,6 +49,58 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         }
 
         /// <summary>
+        /// 黑方拿刀变黑后，把我们的破坏点图钉补发给**这个人**。
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// 0.2.0 的 <c>EPlayerColor.Black</c> 不是开局角色：<c>Player.InsertWeapon</c>
+        /// （:225359-225382）里 <c>if (Color != Dark) Color = Black</c>；之后原版在
+        /// <c>Player.Color</c> setter（:228529-228574）调
+        /// <c>DeviceManager.SendFuseboxSabotage(this)</c> 补发**真电闸**。我们的破坏点是
+        /// 自定义设备、不在 <c>Fuseboxes</c> 里，原版不会补发，只能自己挂这里。
+        /// </para>
+        /// <para>
+        /// 只在 <c>AllowBlackSabotage</c> 开启时补发：关闭时 <c>SendPinTo</c> 的收件判定会跳过
+        /// 黑方，行为与旧版（0.1.18 只发黑幕）一致。
+        /// </para>
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerDeviceManager), nameof(ServerDeviceManager.SendFuseboxSabotage), new[] { typeof(ServerGamePlayer) })]
+        internal static class FuseboxBlackResendHook
+        {
+            [HarmonyPostfix]
+            private static void Postfix(ServerGamePlayer player)
+            {
+                if (!FeatureLoader.Enabled<ShadowSabotageFeature>()) return;
+                if (player == null) return;
+                if (AllowBlackSabotage == null || !AllowBlackSabotage.Value) return;
+
+                try
+                {
+                    if (!FuseboxWindowOpen()) return;
+
+                    var dm = ServerDeviceManager.Instance;
+                    if (dm == null) return;
+
+                    for (int i = 0; i < BreakerStates.All.Length; i++)
+                    {
+                        var st = BreakerStates.All[i];
+                        if (st == null || st.Broken || !st.CanBreak) continue;
+
+                        var device = FindDevice(st);
+                        if (device != null)
+                        {
+                            SendPinTo(player, st, device, true);
+                        }
+                    }
+                }
+                catch (global::System.Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Exception(ex, "破坏点：补发黑方图钉失败。");
+                }
+            }
+        }
+
+        /// <summary>
         /// 原版**断电破坏完成**（第 2 台电闸被拉断）：把两个破坏点一起锁到下一次窗口派发。
         /// </summary>
         /// <remarks>
