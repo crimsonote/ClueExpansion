@@ -84,6 +84,15 @@ namespace ClueDetail.Features.Client.ClueRender
             {
                 if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
                 ActivityMap.Clear();
+
+                // 房主预览读的是本地镜像（HostPreviewFromMirror）；原版 Handle_S_CLEAR_CLUES
+                // 对房主直接跳过（:57043），镜像会跨局残留 ⇒ 回大厅时一并清掉。
+                if (Managers.Host != null && Managers.Host.IsHost
+                    && ClueRenderFeature.HostPreviewFromMirror != null
+                    && ClueRenderFeature.HostPreviewFromMirror.Value)
+                {
+                    GameClueMirror.ClearAll();
+                }
             }
         }
 
@@ -323,6 +332,45 @@ namespace ClueDetail.Features.Client.ClueRender
                 }
 
                 GameClueMirror.Remove(remove.DeviceId, remove.Info);
+            }
+        }
+
+        /// <summary>
+        /// 房主本机的 <c>S_CLEAR_CLUES</c> 也同步到 <c>ClueMirror</c>（补原版对房主的跳过）。
+        /// </summary>
+        /// <remarks>
+        /// 原版 <c>Handle_S_CLEAR_CLUES</c>（:57041-57055）只在非房主时清理镜像；
+        /// 房主预览改读镜像后，不补这一步就会在换局时看到上一局的残留线索。
+        /// </remarks>
+        [HarmonyPatch]
+        internal static class HostMirrorClearHook
+        {
+            private static MethodBase TargetMethod()
+            {
+                return AccessTools.Method(
+                    AccessTools.TypeByName("PacketHandler"),
+                    "Handle_S_CLEAR_CLUES");
+            }
+
+            private static void Postfix(Packet packet)
+            {
+                if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (ClueRenderFeature.HostPreviewFromMirror == null
+                    || !ClueRenderFeature.HostPreviewFromMirror.Value) return;
+                if (Managers.Host == null || !Managers.Host.IsHost) return;
+                if (!(packet.Pkt is S_CLEAR_CLUES clear))
+                {
+                    return;
+                }
+
+                if (clear.DeviceId < 0)
+                {
+                    GameClueMirror.ClearAll();
+                }
+                else
+                {
+                    GameClueMirror.Clear(clear.DeviceId);
+                }
             }
         }
 
