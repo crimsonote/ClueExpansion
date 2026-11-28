@@ -1,4 +1,4 @@
-﻿#if TIMELINE   // 0.1.21 删除了回放时间线系统（TimelineRecorder / TimelineFrame 等）；定义 TIMELINE 才编译
+﻿#if TIMELINE_REMINDER   // 0.1.21 删除了回放时间线系统（TimelineRecorder / TimelineFrame 等）；定义 TIMELINE 才编译
 using BepInEx.Configuration;
 using ClueDetail.Core;
 
