@@ -54,6 +54,8 @@ namespace ClueDetail.Features.Host.DTTrap
         public static ConfigEntry<bool> ReplayVictimTape { get; private set; }
         public static ConfigEntry<bool> ReplayBlackShot { get; private set; }
         public static ConfigEntry<string> ReplayMode { get; private set; }
+        /// <summary>是否修正回放磁带的镜头注入（0.2.0 的 AreaSnapShot.CameraTargetId 是设备 ID）。</summary>
+        public static ConfigEntry<bool> FixTapeCamera { get; private set; }
 
         public static void Bind(ConfigFile config, string section)
         {
@@ -150,6 +152,13 @@ namespace ClueDetail.Features.Host.DTTrap
                     "Off = 不补任何磁带（仍会把黑 RecordTime 清零，避免串带）。\n" +
                     "ForceVanilla = 仅在捉迷藏回放未激活时强制发送；已激活时会让步并告警一次，避免双开冲突。",
                     new AcceptableValueList<string>("Auto", "Off", "ForceVanilla")));
+
+            FixTapeCamera = config.Bind(
+                section,
+                "FixTapeCamera",
+                true,
+                "修正死者磁带的镜头注入：0.2.0 的 AreaSnapShot.CameraTargetId 是设备 ID，" +
+                "旧代码把受害者玩家 ID 写进去会查错设备；true = 不再注入 AreaShot（保留首帧换黑与受害者出场）。");
         }
 
         // ══════════════════ 生命周期 ══════════════════
@@ -339,6 +348,7 @@ namespace ClueDetail.Features.Host.DTTrap
         internal static bool ReplayTapeValue => ReplayTape == null || ReplayTape.Value;
         internal static bool ReplayVictimTapeValue => ReplayVictimTape != null && ReplayVictimTape.Value;
         internal static bool ReplayBlackShotValue => ReplayBlackShot == null || ReplayBlackShot.Value;
+        internal static bool FixTapeCameraValue => FixTapeCamera == null || FixTapeCamera.Value;
 
         internal static bool ReplayModeOff
         {

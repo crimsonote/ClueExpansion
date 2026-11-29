@@ -221,8 +221,10 @@ namespace ClueDetail.Features.Host.DTTrap
 
             int next = 2;
             AreaSnapShot area = FindFirstArea(pkt);
-            if (area != null)
+            if (area != null && !DTTrapFeature.FixTapeCameraValue)
             {
+                // 旧行为（0.1.21）：把受害者玩家 ID 写进 CameraTargetId 锁镜头。
+                // 0.2.0 该字段是设备 ID，写玩家 ID 会查错设备（黑屏），所以 FixTapeCamera=true 时整段跳过。
                 AreaSnapShot camera = area.Clone();
                 camera.CameraTargetId = victimId;
                 pkt.SnapShots.Insert(next++, new SnapShot
@@ -233,9 +235,9 @@ namespace ClueDetail.Features.Host.DTTrap
                 });
             }
 
-            if (!blackPresent && area != null)
+            if (!blackPresent && area != null && !DTTrapFeature.FixTapeCameraValue)
             {
-                // 只有注入的替身、且镜头已锁到受害者时才瞬移出画面。
+                // 同上：只有旧注入路径才有“镜头锁受害者”，才需要把替身瞬移出画面。
                 pkt.SnapShots.Insert(next, new SnapShot
                 {
                     Type = ESnapShotType.RespawnShot,

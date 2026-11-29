@@ -1,4 +1,4 @@
-﻿# ClueDetail 开发规范
+# ClueDetail 开发规范
 
 《Deadly Trick》的**独立** BepInEx 5 插件，用于还原 0.1.18 从线索里移除的「详细活动」。
 
@@ -521,6 +521,16 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `[ClueTimelineClear]`（调查阶段开始后重发冲突帧：未报告尸体的 `AttackTime` 改到自己格，让客户端
     `TryGetHiddenWindow` 只挑自己格，避免覆盖已报告尸体的 `_removed` 清晰格；`LogOnly` 可调试）。
     0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
+31. **回放磁带「坏设备」脆断（原版缺陷，2026-11-28 定位，待修）**：结算回放 `RewindDevices → SpawnForReplay`
+    遇到 `Data.DeviceDic` 查不到的设备时回退 `Type.ToString()` 当 prefab 名（如 `Chair`），
+    `Managers.Resource.Instantiate("Chair")` 返回 null → `GetOrAddComponent` NRE；异常发生在
+    `_isPlay=true` 之前，被 DOTween SafeMode 吞掉（无堆栈）⇒ 回放一帧都不走、`C_COMPLETE` 不发、
+    164s 看门狗补发、服务端强推结算（黑屏是审判庭已关 + 相机没重定向的副产品）。
+    触发条件：该局磁带里含「prefab 名解析不到」的设备（与陷阱/破坏磁带、房间设备数有关，按局偶发）。
+    证据与时间线：`.tmps/replay-black/`（`Player-prev-20261128-1923.log` = 崩局，
+    `Player-20261128-2040.log` = 正常对照）。完整日志是 `LocalLow\FinalBlow\DeadlyTrick\Player.log`，
+    游戏自带 `DeadlyTrick_Data\log_*.txt` 有损。修法优先级：① 客户端给 `RewindDevices/SpawnForReplay`
+    包 try/catch 跳过坏设备（原版 `LoadAllArea` 同款防护）；② 服务端出站前剔除坏设备；③ 规避 `ReplayMode=Off`。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）
