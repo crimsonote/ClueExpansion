@@ -1,5 +1,5 @@
-﻿using System.Reflection;
-using ClueDetail.Core;
+﻿using ClueDetail.Core;
+using DummyClient;
 using HarmonyLib;
 using Protocol;
 using ServerGameHostPacketHandler = Server.Game.HostPacketHandler;
@@ -7,25 +7,29 @@ using ServerGameHostPacketHandler = Server.Game.HostPacketHandler;
 namespace ClueDetail.Features.Host.TapeGuard
 {
     /// <summary>
-    /// 房主侧磁带过滤：<c>HostPacketHandler.Handle_C_TAPE</c>（0.2.0 :227877，private）的 Prefix。
+    /// 房主侧磁带过滤：<c>HostPacketHandler.Handle_C_TAPE</c>（0.2.0 :227877）的 Prefix。
     /// </summary>
     /// <remarks>
-    /// 只读/改写 <c>C_TAPE.SnapShots</c> 的副本；异常一律放行原方法。
+    /// 原方法签名是 <c>Handle_C_TAPE(IPacketSink session, Packet packet)</c>，
+    /// 参数名必须按 <c>session</c>/<c>packet</c> 写（写 <c>c_TAPE</c> 会挂载失败，
+    /// 2026-11-29 实机踩过：Harmony 报 “Parameter c_TAPE not found”）。
     /// </remarks>
-    [HarmonyPatch]
+    [HarmonyPatch(typeof(ServerGameHostPacketHandler), "Handle_C_TAPE")]
     internal static class TapeGuardHook
     {
-        private static MethodBase TargetMethod()
+        private static void Prefix(IPacketSink session, Packet packet)
         {
-            return AccessTools.Method(
-                typeof(ServerGameHostPacketHandler),
-                "Handle_C_TAPE");
-        }
+            if (!FeatureLoader.Enabled<TapeGuardFeature>())
+            {
+                return;
+            }
 
-        private static void Prefix(C_TAPE c_TAPE)
-        {
-            if (!FeatureLoader.Enabled<TapeGuardFeature>()) return;
-            TapeGuardLogic.Sanitize(c_TAPE);
+            if (!(packet?.Pkt is C_TAPE tape))
+            {
+                return;
+            }
+
+            TapeGuardLogic.Sanitize(tape);
         }
     }
 }
