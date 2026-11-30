@@ -37,6 +37,11 @@ namespace ClueDetail.Features.Host.TimelineDensity
         /// <summary>是否写拦截日志。</summary>
         public static ConfigEntry<bool> LogDropped { get; private set; }
 
+        /// <summary>
+        /// 是否按原版帧偏移（`TimelineRecorder.Offset`）对齐后再匹配 cron。
+        /// </summary>
+        public static ConfigEntry<bool> AlignToOffset { get; private set; }
+
         static void Bind(ConfigFile config, string section)
         {
             KeepPatterns = config.Bind(
@@ -58,6 +63,13 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 "LogDropped",
                 true,
                 "拦截非保留帧时写一行日志。");
+
+            AlignToOffset = config.Bind(
+                section,
+                "AlignToOffset",
+                true,
+                "按原版帧偏移（TimelineRecorder.Offset）对齐后再匹配 cron。" +
+                "原版帧是 `surviveTime % 10 == Offset`；开启后 `*/10 * * * *` 对所有局都等效“每 10 分钟一帧”。");
         }
 
         internal static bool ShouldLog => LogDropped == null || LogDropped.Value;

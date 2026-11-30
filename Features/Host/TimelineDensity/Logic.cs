@@ -60,8 +60,22 @@ namespace ClueDetail.Features.Host.TimelineDensity
             }
 
             int time = frame.Time;
-            int minute = ((time % 60) + 60) % 60;
-            int hour = (((time / 60) % 24) + 24) % 24;
+            int offset = 0;
+            if (TimelineDensityFeature.AlignToOffset == null
+                || TimelineDensityFeature.AlignToOffset.Value)
+            {
+                offset = ServerTimelineRecorder.Instance != null
+                    ? ServerTimelineRecorder.Instance.Offset
+                    : 0;
+                if (offset < 0)
+                {
+                    offset = 0;
+                }
+            }
+
+            int aligned = time - offset;
+            int minute = ((aligned % 60) + 60) % 60;
+            int hour = (((aligned / 60) % 24) + 24) % 24;
 
             List<string[]> patterns = GetPatterns();
             bool keep = false;
