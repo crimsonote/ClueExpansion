@@ -1,0 +1,65 @@
+﻿using BepInEx.Configuration;
+using ClueDetail.Core;
+
+namespace ClueDetail.Features.Host.TimelineDensity
+{
+    /// <summary>
+    /// 实验性：按类 cron 规则过滤剪影帧（只保留死亡帧与命中规则的常规帧）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// 剪影原版每 10 分钟一帧（<c>TimelineRecorder.OnSurvivalTick</c>：<c>surviveTime % 10 == Offset</c>），
+    /// 时间单位是游戏内分钟（<c>SurviveTime</c> 从 420 = 7:00 开始）。
+    /// 本功能挂 <c>TimelineRecorder.Send</c> 的 Prefix：命中规则的帧放行，其余常规帧不广播；
+    /// 死亡现场帧（<c>IsKill</c>）默认总是保留。
+    /// </para>
+    /// <para>
+    /// 规则是“类 cron”的 5 段（分 时 日 月 周），只对“分/时”求值；支持
+    /// <c>*</c>、<c>*/N</c>、<c>a,b,c</c>、<c>a-b</c>。多个规则用逗号分隔，任一命中即保留。
+    /// </para>
+    /// </remarks>
+    [PatchFeature(
+        "ClueTimelineDensity",
+        "实验性：按类 cron 规则过滤剪影帧（默认关）。KeepPatterns 逗号分隔多个 cron，" +
+        "只保留死亡帧与命中规则的常规帧；默认只留整点帧（0 * * * *）。",
+        defaultEnabled: false,
+        side: FeatureSide.Host)]
+    internal partial class TimelineDensityFeature
+    {
+        /// <summary>
+        /// 保留规则（逗号分隔的类 cron，5 段：分 时 日 月 周；只判分/时）。
+        /// </summary>
+        public static ConfigEntry<string> KeepPatterns { get; private set; }
+
+        /// <summary>死亡现场帧（<c>IsKill</c>）是否总是保留。</summary>
+        public static ConfigEntry<bool> KeepKillFrames { get; private set; }
+
+        /// <summary>是否写拦截日志。</summary>
+        public static ConfigEntry<bool> LogDropped { get; private set; }
+
+        static void Bind(ConfigFile config, string section)
+        {
+            KeepPatterns = config.Bind(
+                section,
+                "KeepPatterns",
+                "0 * * * *",
+                "逗号分隔的类 cron 规则（5 段：分 时 日 月 周，只判分/时）。" +
+                "例：`0 * * * *` = 整点；`*/30 * * * *` = 每 30 分钟；`*/10 * * * *` = 原版密度。" +
+                "支持 *、*/N、a,b,c、a-b；任一规则命中即保留该常规帧。");
+
+            KeepKillFrames = config.Bind(
+                section,
+                "KeepKillFrames",
+                true,
+                "死亡现场帧（IsKill=true）是否总是保留（不受 KeepPatterns 限制）。");
+
+            LogDropped = config.Bind(
+                section,
+                "LogDropped",
+                true,
+                "拦截非保留帧时写一行日志。");
+        }
+
+        internal static bool ShouldLog => LogDropped == null || LogDropped.Value;
+    }
+}
