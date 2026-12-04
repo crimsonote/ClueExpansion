@@ -27,7 +27,7 @@ namespace ClueDetail.Features.Both.SearchLimit
         [HarmonyPatch(typeof(ServerGameRoom), "SetLobbyPresetFields")]
         internal static class HostPresetHook
         {
-            private static void Postfix(ServerGameRoom __instance, LobbyPresetInfo preset)
+            private static void Postfix(ServerGameRoom __instance, LobbyPresetInfo info)
             {
                 if (!FeatureLoader.Enabled<SearchLimitFeature>())
                 {
@@ -46,9 +46,9 @@ namespace ClueDetail.Features.Both.SearchLimit
                 }
 
                 // 原版范围（<=10）保持原方法的结果；只有本模块的 UI 会产出 >10 的值。
-                if (preset != null && preset.ScanLimit >= FirstBeyondVanilla)
+                if (info != null && info.ScanLimit >= FirstBeyondVanilla)
                 {
-                    __instance.ScanLimit = Mathf.Clamp(preset.ScanLimit, FirstBeyondVanilla, MaxScanLimit);
+                    __instance.ScanLimit = Mathf.Clamp(info.ScanLimit, FirstBeyondVanilla, MaxScanLimit);
                 }
             }
         }
@@ -80,7 +80,7 @@ namespace ClueDetail.Features.Both.SearchLimit
         [HarmonyPatch(typeof(UI_LobbyPreset), "OnScanLimitChanged")]
         internal static class LadderValueHook
         {
-            private static bool Prefix(UI_LobbyPreset __instance, float value)
+            private static bool Prefix(UI_LobbyPreset __instance, float v)
             {
                 if (!FeatureLoader.Enabled<SearchLimitFeature>())
                 {
@@ -104,12 +104,12 @@ namespace ClueDetail.Features.Both.SearchLimit
                     return true;
                 }
 
-                // 滑条扩展被关掉：把残留的档位范围收回原版，并按原版 1..10 写入。
-                if (ExtendSlider == null || !ExtendSlider.Value)
+                // off：把残留的档位范围收回原版，并按原版 1..10 写入。
+                if (Mode == ModeOff)
                 {
                     RestoreVanilla(__instance);
 
-                    int vanilla = Mathf.Clamp(Mathf.RoundToInt(value), 1, 10);
+                    int vanilla = Mathf.Clamp(Mathf.RoundToInt(v), 1, 10);
                     working.ScanLimit = vanilla;
 
                     TMP_Text vanillaText = TextOf(__instance);
@@ -121,7 +121,13 @@ namespace ClueDetail.Features.Both.SearchLimit
                     return false;
                 }
 
-                int index = Mathf.Clamp(Mathf.RoundToInt(value), 0, Ladder.Length - 1);
+                // linear：滑条值就是真实次数，放行原版方法。
+                if (Mode == ModeLinear)
+                {
+                    return true;
+                }
+
+                int index = Mathf.Clamp(Mathf.RoundToInt(v), 0, Ladder.Length - 1);
                 int real = Ladder[index];
                 working.ScanLimit = real;
 
@@ -197,16 +203,50 @@ namespace ClueDetail.Features.Both.SearchLimit
         /// <remarks>0.2.x 反编译：<c>SetValue(Texts.ScanLimitValue, ...)</c>，枚举下标 26。</remarks>
         private const int ScanLimitValueTextIndex = 26;
 
-        /// <summary>按「滑条扩展」开关分流：开 = 档位模式，关 = 原版 1..10。</summary>
+        /// <summary>按滑条模式分流：off = 原版 1..10；linear = 1..SliderMax；ladder = 档位表。</summary>
         private static void ApplySliderMode(UI_LobbyPreset instance)
         {
-            if (ExtendSlider == null || !ExtendSlider.Value)
+            switch (Mode)
             {
-                RestoreVanilla(instance);
+                case ModeOff:
+                    RestoreVanilla(instance);
+                    return;
+                case ModeLinear:
+                    ApplyLinear(instance);
+                    return;
+                default:
+                    ApplyLadder(instance);
+                    return;
+            }
+        }
+
+        /// <summary>线性模式：滑条 1..SliderMax，滑条值就是真实次数（原版拖动/刷新逻辑天然正确）。</summary>
+        private static void ApplyLinear(UI_LobbyPreset instance)
+        {
+            Slider slider = SliderOf(instance);
+            if (slider == null)
+            {
                 return;
             }
 
-            ApplyLadder(instance);
+            int max = Mathf.Clamp(SliderMax == null ? 1000 : SliderMax.Value, 10, MaxScanLimit);
+            slider.wholeNumbers = false;
+            slider.minValue = 1f;
+            slider.maxValue = max;
+
+            LobbyPresetInfo working = GetWorking(instance);
+            if (working == null)
+            {
+                return;
+            }
+
+            slider.SetValueWithoutNotify(Mathf.Clamp(working.ScanLimit, 1, max));
+
+            TMP_Text text = TextOf(instance);
+            if (text != null)
+            {
+                text.text = working.ScanLimit.ToString();
+            }
         }
 
         /// <summary>把滑条切成档位模式，并按当前工作值回显。</summary>
@@ -279,9 +319,9 @@ namespace ClueDetail.Features.Both.SearchLimit
                 return;
             }
 
-            if (FeatureLoader.Enabled<SearchLimitFeature>() && ExtendSlider != null && ExtendSlider.Value)
+            if (FeatureLoader.Enabled<SearchLimitFeature>())
             {
-                ApplyLadder(opened);
+                ApplySliderMode(opened);
             }
             else
             {

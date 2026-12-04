@@ -174,7 +174,7 @@ namespace ClueDetail.Core
                 int mounted = 0;
                 try
                 {
-                    mounted = MountPatches(harmony, type, log);
+                    mounted = MountPatches(harmony, type, log, ref failed);
                 }
                 catch (Exception ex)
                 {
@@ -296,7 +296,7 @@ namespace ClueDetail.Core
         /// 逐个 <c>PatchAll(补丁类)</c>。顺带得到「这个功能挂了几个补丁」这个**可观测的数字**。
         /// </para>
         /// </remarks>
-        private static int MountPatches(Harmony harmony, Type featureType, ManualLogSource log)
+        private static int MountPatches(Harmony harmony, Type featureType, ManualLogSource log, ref int failed)
         {
             var patchTypes = new List<Type>();
 
@@ -336,6 +336,7 @@ namespace ClueDetail.Core
                 }
                 catch (Exception ex)
                 {
+                    failed++;
                     log.LogError($"[ClueDetail] 补丁 {patchType.Name} 挂载失败：{ex}");
                 }
             }
