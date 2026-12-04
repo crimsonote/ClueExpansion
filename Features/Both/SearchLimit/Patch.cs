@@ -61,10 +61,11 @@ namespace ClueDetail.Features.Both.SearchLimit
             {
                 if (!FeatureLoader.Enabled<SearchLimitFeature>())
                 {
+                    RestoreVanilla(__instance);
                     return;
                 }
 
-                ApplyLadder(__instance);
+                ApplySliderMode(__instance);
             }
         }
 
@@ -101,6 +102,23 @@ namespace ClueDetail.Features.Both.SearchLimit
                 if (working == null)
                 {
                     return true;
+                }
+
+                // 滑条扩展被关掉：把残留的档位范围收回原版，并按原版 1..10 写入。
+                if (ExtendSlider == null || !ExtendSlider.Value)
+                {
+                    RestoreVanilla(__instance);
+
+                    int vanilla = Mathf.Clamp(Mathf.RoundToInt(value), 1, 10);
+                    working.ScanLimit = vanilla;
+
+                    TMP_Text vanillaText = TextOf(__instance);
+                    if (vanillaText != null)
+                    {
+                        vanillaText.text = vanilla.ToString();
+                    }
+
+                    return false;
                 }
 
                 int index = Mathf.Clamp(Mathf.RoundToInt(value), 0, Ladder.Length - 1);
@@ -147,7 +165,7 @@ namespace ClueDetail.Features.Both.SearchLimit
                     return;
                 }
 
-                ApplyLadder(__instance);
+                ApplySliderMode(__instance);
             }
         }
 
@@ -178,6 +196,18 @@ namespace ClueDetail.Features.Both.SearchLimit
         /// <summary>「搜索次数」数值在 <c>UI_LobbyPreset.Texts</c> 里的下标。</summary>
         /// <remarks>0.2.x 反编译：<c>SetValue(Texts.ScanLimitValue, ...)</c>，枚举下标 26。</remarks>
         private const int ScanLimitValueTextIndex = 26;
+
+        /// <summary>按「滑条扩展」开关分流：开 = 档位模式，关 = 原版 1..10。</summary>
+        private static void ApplySliderMode(UI_LobbyPreset instance)
+        {
+            if (ExtendSlider == null || !ExtendSlider.Value)
+            {
+                RestoreVanilla(instance);
+                return;
+            }
+
+            ApplyLadder(instance);
+        }
 
         /// <summary>把滑条切成档位模式，并按当前工作值回显。</summary>
         private static void ApplyLadder(UI_LobbyPreset instance)
@@ -249,7 +279,7 @@ namespace ClueDetail.Features.Both.SearchLimit
                 return;
             }
 
-            if (FeatureLoader.Enabled<SearchLimitFeature>())
+            if (FeatureLoader.Enabled<SearchLimitFeature>() && ExtendSlider != null && ExtendSlider.Value)
             {
                 ApplyLadder(opened);
             }

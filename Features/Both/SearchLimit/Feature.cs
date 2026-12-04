@@ -34,6 +34,13 @@ namespace ClueDetail.Features.Both.SearchLimit
         side: FeatureSide.Both)]
     internal partial class SearchLimitFeature
     {
+        /// <summary>是否扩展大厅设置页的「搜索次数」滑条（1..10 → 17 档）。</summary>
+        /// <remarks>
+        /// 关掉它只影响 UI：服务端的放行 / 覆盖逻辑照常生效。
+        /// 用于「只想用覆盖值，不想动原版滑条」或与其它改同一根滑条的模块共存。
+        /// </remarks>
+        public static ConfigEntry<bool> ExtendSlider { get; private set; }
+
         /// <summary>是否用 <see cref="OverrideScanLimit"/> 覆盖大厅设置页的选择。</summary>
         public static ConfigEntry<bool> OverrideUI { get; private set; }
 
@@ -61,6 +68,15 @@ namespace ClueDetail.Features.Both.SearchLimit
 
         public static void Bind(ConfigFile config, string section)
         {
+            ExtendSlider = config.Bind(
+                section,
+                "ExtendSlider",
+                true,
+                "是否扩展大厅设置页「搜索次数」的滑条：\n" +
+                "· true（默认）= 扩展成 17 档（1..10，以及 20/30/50/100/200/500/1000）；\n" +
+                "· false = 滑条保持原版 1..10，本模块不接管拖动/刷新；\n" +
+                "  服务端的放行与 OverrideUI 覆盖照常生效（即「只改上限、不动 UI」）。");
+
             OverrideUI = config.Bind(
                 section,
                 "OverrideUI",
@@ -86,7 +102,7 @@ namespace ClueDetail.Features.Both.SearchLimit
             SyncOpened();
             global::ClueDetail.Core.Log.Info(
                 "搜索次数上限已启用：" +
-                $"滑条 {Ladder.Length} 档（最高 {Ladder[Ladder.Length - 1]}），" +
+                $"滑条扩展 = {ExtendSlider?.Value}（{Ladder.Length} 档，最高 {Ladder[Ladder.Length - 1]}），" +
                 $"覆盖开关 = {OverrideUI?.Value}，覆盖值 = {OverrideScanLimit?.Value}。");
         }
 

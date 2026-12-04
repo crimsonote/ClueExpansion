@@ -538,7 +538,8 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     都没有上限判断 ⇒ 纯服务端放行即可，广播自动带出大值。
     本功能：① `SetLobbyPresetFields` Postfix 把 UI 的 `>10` 档位写回，或 `OverrideUI` 时写
     `OverrideScanLimit`（1..10000，任意值如 531）；② 大厅设置页滑条从 1..10 扩成 17 档
-    （10 以上 20/30/50/100/200/500/1000）；③ 保留「每台设备每局一次」。
+    （10 以上 20/30/50/100/200/500/1000；`ExtendSlider` 可单独关掉，只留服务端上限）；
+    ③ 保留「每台设备每局一次」。
     ⚠️ 不要用 `int.MaxValue`（`ScanLimit + 3` 溢出成负数）；
     ⚠️ 与 ClueClient 的 `[ClueSearchLimit]` 不要同装。机制与验证清单：`docs/搜索次数上限.md`。
 ### 搁置（等用户决策，2026-10-20）
