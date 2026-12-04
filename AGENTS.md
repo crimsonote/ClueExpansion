@@ -169,6 +169,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 | **彩蛋：尸体撒花**：四层判定、`Corpse.RoomID` 恒 0、`CompositeCollider2D` 陷阱、离线模拟手法 | `docs/彩蛋撒花.md` |
 | **回放时间线**：红色 `--:--` 的四条件、隐藏窗口只有 3 个点、`IsRegular` 硬编码 10、20 分钟录制的影响 | `docs/回放时间线.md` |
 | **任务满报告延迟 + 两次选人**：拦截收口、倒计时冻结、两阶段全局重置、匿名先到先得、中途加入边界 | `docs/任务满报告延迟与两次选人.md` |
+| **搜索次数上限**：服务端 clamp 点、滑条档位、覆盖开关、与 ClueClient 的冲突 | `docs/搜索次数上限.md` |
 | 一次性调查、被证伪的方案、脚本 | `D:\git\DT_Tools\.tmps\`（**不进任何仓库**） |
 
 ## 5. 游戏 API 锚点（0.1.18）→ `docs/游戏API锚点.md`
@@ -531,6 +532,15 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `Player-20261128-2040.log` = 正常对照）。完整日志是 `LocalLow\FinalBlow\DeadlyTrick\Player.log`，
     游戏自带 `DeadlyTrick_Data\log_*.txt` 有损。修法优先级：① 客户端给 `RewindDevices/SpawnForReplay`
     包 try/catch 跳过坏设备（原版 `LoadAllArea` 同款防护）；② 服务端出站前剔除坏设备；③ 规避 `ReplayMode=Off`。
+32. **搜索次数上限（ClueSearchLimit，Both，默认启用）**（2026-12-04，待实机）：`Features/Both/SearchLimit/`。
+    原版钳制只在服务端 `GameRoom.SetLobbyPresetFields`（Custom 分支 `Math.Clamp(info.ScanLimit,1,10)`，
+    预设分支取预设值）；客户端 `CacheLobbyPreset` / `GameManagerEX.ScanLimit` / `RemainDeviceScan`
+    都没有上限判断 ⇒ 纯服务端放行即可，广播自动带出大值。
+    本功能：① `SetLobbyPresetFields` Postfix 把 UI 的 `>10` 档位写回，或 `OverrideUI` 时写
+    `OverrideScanLimit`（1..10000，任意值如 531）；② 大厅设置页滑条从 1..10 扩成 17 档
+    （10 以上 20/30/50/100/200/500/1000）；③ 保留「每台设备每局一次」。
+    ⚠️ 不要用 `int.MaxValue`（`ScanLimit + 3` 溢出成负数）；
+    ⚠️ 与 ClueClient 的 `[ClueSearchLimit]` 不要同装。机制与验证清单：`docs/搜索次数上限.md`。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）
