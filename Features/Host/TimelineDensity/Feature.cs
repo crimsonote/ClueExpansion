@@ -112,5 +112,11 @@ namespace ClueDetail.Features.Host.TimelineDensity
         }
 
         internal static bool ShouldLog => LogDropped == null || LogDropped.Value;
+
+        /// <summary>热关闭：清掉未补发的死亡帧缓存。</summary>
+        public static void OnDisabled()
+        {
+            KillFrameCache.Clear();
+        }
     }
 }

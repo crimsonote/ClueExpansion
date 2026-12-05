@@ -26,6 +26,14 @@ namespace ClueDetail.Features.Host.TimelineDensity
                     return true;
                 }
 
+                // reported 模式：未报告的死亡帧先缓存，等报告后由 KillFrameCache 补发。
+                if (frame != null && frame.IsKill && TimelineDensityLogic.IsReportedMode()
+                    && !TimelineDensityLogic.IsKillReported(frame))
+                {
+                    KillFrameCache.Stash(frame);
+                    return false;
+                }
+
                 if (!TimelineDensityLogic.ShouldSend(frame))
                 {
                     return false;
@@ -138,7 +146,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
         }
 
         /// <summary>解析 <c>KeepKillFrames</c> 三值；兼容旧 cfg 的 true/false。</summary>
-        private static string KillMode()
+        internal static string KillMode()
         {
             string raw = TimelineDensityFeature.KeepKillFrames != null
                 ? TimelineDensityFeature.KeepKillFrames.Value
@@ -158,8 +166,14 @@ namespace ClueDetail.Features.Host.TimelineDensity
             return "always";
         }
 
+        /// <summary>是否为「仅报告后保留」模式。</summary>
+        internal static bool IsReportedMode()
+        {
+            return KillMode() == "reported";
+        }
+
         /// <summary>该死亡帧对应的尸体是否已经报告（按 DeadTime 匹配 <c>GameRoom.CorpseMetas</c>）。</summary>
-        private static bool IsKillReported(TimelineFrame frame)
+        internal static bool IsKillReported(TimelineFrame frame)
         {
             ServerGameRoom room = ServerGameRoom.Instance;
             if (room == null || room.CorpseMetas == null)

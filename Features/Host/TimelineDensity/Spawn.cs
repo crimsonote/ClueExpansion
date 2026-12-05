@@ -72,6 +72,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
 
         internal static void OnStartSurvive(ServerGameRoom room)
         {
+            KillFrameCache.Clear();     // 换局：丢掉上一局未报告的死亡帧
             Figures.Clear();
             _frameTime = -1;
             _sendAt = -1;
