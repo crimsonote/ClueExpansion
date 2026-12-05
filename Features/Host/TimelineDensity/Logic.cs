@@ -26,12 +26,43 @@ namespace ClueDetail.Features.Host.TimelineDensity
                     return true;
                 }
 
-                // reported 模式：未报告的死亡帧先缓存，等报告后由 KillFrameCache 补发。
-                if (frame != null && frame.IsKill && TimelineDensityLogic.IsReportedMode()
-                    && !TimelineDensityLogic.IsKillReported(frame))
+                // 死亡帧按模式分流：reported = 严格缓存；reported_masked = 命中 cron 时降级为非作案幕。
+                if (frame != null && frame.IsKill)
                 {
-                    KillFrameCache.Stash(frame);
-                    return false;
+                    string mode = TimelineDensityLogic.KillMode();
+                    if (mode == "reported" && !TimelineDensityLogic.IsKillReported(frame))
+                    {
+                        KillFrameCache.Stash(frame);
+                        return false;
+                    }
+
+                    if (mode == "reported_masked" && !TimelineDensityLogic.IsKillReported(frame))
+                    {
+                        if (TimelineDensityLogic.MatchesKeepPatterns(frame))
+                        {
+                            // 命中 KeepPatterns：降级为普通幕发出（保留人物剪影，去掉作案高亮）。
+                            // 同时缓存 IsKill=true 副本，尸体报告后补发覆盖。
+                            KillFrameCache.Stash(frame.Clone());
+                            frame.IsKill = false;
+
+                            if (TimelineDensityFeature.ShouldLog)
+                            {
+                                global::ClueDetail.Core.Log.Info(
+                                    $"剪影密度：未报告死亡帧 t={frame.Time} 命中 KeepPatterns，降级为非作案幕。");
+                            }
+                        }
+                        else
+                        {
+                            // 未报告且未命中 KeepPatterns：不出现在剪影列表。
+                            if (TimelineDensityFeature.ShouldLog)
+                            {
+                                global::ClueDetail.Core.Log.Info(
+                                    $"剪影密度：丢弃未报告死亡帧 t={frame.Time}（未命中 KeepPatterns）。");
+                            }
+
+                            return false;
+                        }
+                    }
                 }
 
                 if (!TimelineDensityLogic.ShouldSend(frame))
@@ -88,6 +119,23 @@ namespace ClueDetail.Features.Host.TimelineDensity
 
                     return false;
                 }
+
+                if (killMode == "reported_masked")
+                {
+                    // 已报告 → 正常死亡帧；未报告的降级/丢弃已在 Hook 里处理。
+                    return IsKillReported(frame);
+                }
+            }
+
+            return MatchesKeepPatterns(frame);
+        }
+
+        /// <summary>只按 KeepPatterns（类 cron）判定，不含死亡帧特判。</summary>
+        internal static bool MatchesKeepPatterns(TimelineFrame frame)
+        {
+            if (frame == null)
+            {
+                return true;
             }
 
             int time = frame.Time;
@@ -122,7 +170,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
             if (!keep && TimelineDensityFeature.ShouldLog)
             {
                 global::ClueDetail.Core.Log.Info(
-                    $"剪影密度：拦截 t={time}（{hour:D2}:{minute:D2}，非死亡/非保留规则）。");
+                    $"剪影密度：拦截 t={time}（{hour:D2}:{minute:D2}，未命中保留规则）。");
             }
 
             return keep;
@@ -158,18 +206,17 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 return "reported";
             }
 
+            if (value == "reported_masked")
+            {
+                return "reported_masked";
+            }
+
             if (value == "never" || value == "false" || value == "0" || value == "off")
             {
                 return "never";
             }
 
             return "always";
-        }
-
-        /// <summary>是否为「仅报告后保留」模式。</summary>
-        internal static bool IsReportedMode()
-        {
-            return KillMode() == "reported";
         }
 
         /// <summary>该死亡帧对应的尸体是否已经报告（按 DeadTime 匹配 <c>GameRoom.CorpseMetas</c>）。</summary>

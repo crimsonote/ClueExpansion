@@ -525,9 +525,9 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
     另：**ClueTimelineDensity 扩展**（2026-12-05，待实机）：`SpawnFrame`（7:00 出生位置占位帧，开局
     `SpawnFrameDelaySeconds` 秒后直接 `Replicator.Participants` 发送）、
-    `KeepKillFrames = always/reported/never`（reported = 未报告先缓存、报告后补发；
-    `FinalizeCorpseForensics(..., isReport=true)` 时按 `CorpseMetas.DeadTime` 补发；
-    一直未报告则换局丢弃）、
+    `KeepKillFrames = always/reported/reported_masked/never`（reported = 未报告先缓存、报告后补发；
+    reported_masked = 未报告时命中 KeepPatterns 的帧降级为非作案幕、缓存 IsKill=true 副本供报告后
+    覆盖，未命中的丢弃；`FinalizeCorpseForensics(..., isReport=true)` 时按 `CorpseMetas.DeadTime` 补发）、
     `ClearFigures`（清空所有帧的 `Figures`）。机制、坑与验证清单：`docs/剪影密度.md`。
 31. **回放磁带「坏设备」脆断（原版缺陷，2026-11-28 定位，待修）**：结算回放 `RewindDevices → SpawnForReplay`
     遇到 `Data.DeviceDic` 查不到的设备时回退 `Type.ToString()` 当 prefab 名（如 `Chair`），

@@ -69,10 +69,13 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 new ConfigDescription(
                     "死亡现场帧（IsKill=true）的保留方式：\n" +
                     "· always = 总是保留（不受 KeepPatterns 限制，默认）；\n" +
-                    "· reported = 仅当尸体已被报告时保留；未报告直接丢弃（报告后也不补发）；\n" +
+                    "· reported = 仅当尸体已被报告时保留；未报告先缓存，报告后补发；\n" +
+                    "· reported_masked = 未报告时命中 KeepPatterns 的帧降级为非作案幕发出" +
+                    "（保留人物剪影、不显示作案高亮），报告后补发 IsKill=true 覆盖；" +
+                    "未报告且未命中 KeepPatterns 的帧直接丢弃；\n" +
                     "· never = 不特殊保留，交给 KeepPatterns 决定。\n" +
                     "兼容旧 cfg 的 true/false（true→always，false→never）。",
-                    new AcceptableValueList<string>("always", "reported", "never")));
+                    new AcceptableValueList<string>("always", "reported", "reported_masked", "never")));
 
             SpawnFrame = config.Bind(
                 section,
