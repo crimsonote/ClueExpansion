@@ -32,11 +32,8 @@ namespace ClueDetail.Features.Host.TimelineDensity
         /// </summary>
         public static ConfigEntry<string> KeepPatterns { get; private set; }
 
-        /// <summary>死亡现场帧（<c>IsKill</c>）是否总是保留。</summary>
-        public static ConfigEntry<bool> KeepKillFrames { get; private set; }
-
-        /// <summary>死亡现场帧是否只在尸体已报告时保留（配合 <see cref="KeepKillFrames"/>）。</summary>
-        public static ConfigEntry<bool> KeepKillOnlyWhenReported { get; private set; }
+        /// <summary>死亡现场帧的保留方式：always / reported / never。</summary>
+        public static ConfigEntry<string> KeepKillFrames { get; private set; }
 
         /// <summary>是否填充 7:00 出生位置占位帧。</summary>
         public static ConfigEntry<bool> SpawnFrame { get; private set; }
@@ -68,15 +65,14 @@ namespace ClueDetail.Features.Host.TimelineDensity
             KeepKillFrames = config.Bind(
                 section,
                 "KeepKillFrames",
-                true,
-                "死亡现场帧（IsKill=true）是否总是保留（不受 KeepPatterns 限制）。");
-
-            KeepKillOnlyWhenReported = config.Bind(
-                section,
-                "KeepKillOnlyWhenReported",
-                false,
-                "配合 KeepKillFrames：开启后死亡现场帧只有在尸体已被报告时才保留。\n" +
-                "⚠️ 判定发生在发送时刻；未报告的尸体其死亡帧会被直接丢弃，之后报告也不会补发。");
+                "always",
+                new ConfigDescription(
+                    "死亡现场帧（IsKill=true）的保留方式：\n" +
+                    "· always = 总是保留（不受 KeepPatterns 限制，默认）；\n" +
+                    "· reported = 仅当尸体已被报告时保留；未报告直接丢弃（报告后也不补发）；\n" +
+                    "· never = 不特殊保留，交给 KeepPatterns 决定。\n" +
+                    "兼容旧 cfg 的 true/false（true→always，false→never）。",
+                    new AcceptableValueList<string>("always", "reported", "never")));
 
             SpawnFrame = config.Bind(
                 section,

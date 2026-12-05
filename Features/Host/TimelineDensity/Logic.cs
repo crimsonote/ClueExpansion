@@ -56,16 +56,18 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 return true;
             }
 
-            // 死亡现场帧：默认总是保留；KeepKillOnlyWhenReported 时要求尸体已报告。
+            // 死亡现场帧：always = 总是保留；reported = 仅尸体已报告时保留；never = 交给 cron。
             if (frame.IsKill)
             {
-                bool keepKill = TimelineDensityFeature.KeepKillFrames == null
-                    || TimelineDensityFeature.KeepKillFrames.Value;
-                if (keepKill)
+                string killMode = KillMode();
+                if (killMode == "always")
                 {
-                    bool requireReport = TimelineDensityFeature.KeepKillOnlyWhenReported != null
-                        && TimelineDensityFeature.KeepKillOnlyWhenReported.Value;
-                    if (!requireReport || IsKillReported(frame))
+                    return true;
+                }
+
+                if (killMode == "reported")
+                {
+                    if (IsKillReported(frame))
                     {
                         return true;
                     }
@@ -133,6 +135,27 @@ namespace ClueDetail.Features.Host.TimelineDensity
             }
 
             frame.Figures.Clear();
+        }
+
+        /// <summary>解析 <c>KeepKillFrames</c> 三值；兼容旧 cfg 的 true/false。</summary>
+        private static string KillMode()
+        {
+            string raw = TimelineDensityFeature.KeepKillFrames != null
+                ? TimelineDensityFeature.KeepKillFrames.Value
+                : "always";
+
+            string value = (raw ?? string.Empty).Trim().ToLowerInvariant();
+            if (value == "reported")
+            {
+                return "reported";
+            }
+
+            if (value == "never" || value == "false" || value == "0" || value == "off")
+            {
+                return "never";
+            }
+
+            return "always";
         }
 
         /// <summary>该死亡帧对应的尸体是否已经报告（按 DeadTime 匹配 <c>GameRoom.CorpseMetas</c>）。</summary>

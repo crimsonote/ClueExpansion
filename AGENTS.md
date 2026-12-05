@@ -524,8 +524,9 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `TryGetHiddenWindow` 只挑自己格，避免覆盖已报告尸体的 `_removed` 清晰格；`LogOnly` 可调试）。
     0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
     另：**ClueTimelineDensity 扩展**（2026-12-05，待实机）：`SpawnFrame`（7:00 出生位置占位帧，开局
-    `SpawnFrameDelaySeconds` 秒后直接 `Replicator.Participants` 发送）、`KeepKillOnlyWhenReported`
-    （死亡帧仅在尸体报告后保留；发送时按 `CorpseMetas.DeadTime + IsReport` 判定，未报告直接丢弃、不补发）、
+    `SpawnFrameDelaySeconds` 秒后直接 `Replicator.Participants` 发送）、
+    `KeepKillFrames = always/reported/never`（reported = 仅尸体报告后保留；发送时按
+    `CorpseMetas.DeadTime + IsReport` 判定，未报告直接丢弃、不补发）、
     `ClearFigures`（清空所有帧的 `Figures`）。机制、坑与验证清单：`docs/剪影密度.md`。
 31. **回放磁带「坏设备」脆断（原版缺陷，2026-11-28 定位，待修）**：结算回放 `RewindDevices → SpawnForReplay`
     遇到 `Data.DeviceDic` 查不到的设备时回退 `Type.ToString()` 当 prefab 名（如 `Chair`），
