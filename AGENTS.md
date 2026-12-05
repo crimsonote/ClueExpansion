@@ -170,6 +170,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 | **回放时间线**：红色 `--:--` 的四条件、隐藏窗口只有 3 个点、`IsRegular` 硬编码 10、20 分钟录制的影响 | `docs/回放时间线.md` |
 | **任务满报告延迟 + 两次选人**：拦截收口、倒计时冻结、两阶段全局重置、匿名先到先得、中途加入边界 | `docs/任务满报告延迟与两次选人.md` |
 | **搜索次数上限**：服务端 clamp 点、滑条档位、覆盖开关、与 ClueClient 的冲突 | `docs/搜索次数上限.md` |
+| **剪影密度**：7:00 出生位置占位帧、死亡帧仅报告保留、清空剪影 | `docs/剪影密度.md` |
 | 一次性调查、被证伪的方案、脚本 | `D:\git\DT_Tools\.tmps\`（**不进任何仓库**） |
 
 ## 5. 游戏 API 锚点（0.1.18）→ `docs/游戏API锚点.md`
@@ -522,6 +523,10 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `[ClueTimelineClear]`（调查阶段开始后重发冲突帧：未报告尸体的 `AttackTime` 改到自己格，让客户端
     `TryGetHiddenWindow` 只挑自己格，避免覆盖已报告尸体的 `_removed` 清晰格；`LogOnly` 可调试）。
     0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
+    另：**ClueTimelineDensity 扩展**（2026-12-05，待实机）：`SpawnFrame`（7:00 出生位置占位帧，开局
+    `SpawnFrameDelaySeconds` 秒后直接 `Replicator.Participants` 发送）、`KeepKillOnlyWhenReported`
+    （死亡帧仅在尸体报告后保留；发送时按 `CorpseMetas.DeadTime + IsReport` 判定，未报告直接丢弃、不补发）、
+    `ClearFigures`（清空所有帧的 `Figures`）。机制、坑与验证清单：`docs/剪影密度.md`。
 31. **回放磁带「坏设备」脆断（原版缺陷，2026-11-28 定位，待修）**：结算回放 `RewindDevices → SpawnForReplay`
     遇到 `Data.DeviceDic` 查不到的设备时回退 `Type.ToString()` 当 prefab 名（如 `Chair`），
     `Managers.Resource.Instantiate("Chair")` 返回 null → `GetOrAddComponent` NRE；异常发生在

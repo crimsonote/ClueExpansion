@@ -21,7 +21,8 @@ namespace ClueDetail.Features.Host.TimelineDensity
     [PatchFeature(
         "ClueTimelineDensity",
         "实验性：按类 cron 规则过滤剪影帧（默认关）。KeepPatterns 逗号分隔多个 cron，" +
-        "只保留死亡帧与命中规则的常规帧；默认只留整点帧（0 * * * *）。",
+        "只保留死亡帧与命中规则的常规帧；默认只留整点帧（0 * * * *）。" +
+        "另含：7:00 出生位置占位帧、死亡帧仅报告时保留、清空帧内剪影。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
     internal partial class TimelineDensityFeature
@@ -33,6 +34,18 @@ namespace ClueDetail.Features.Host.TimelineDensity
 
         /// <summary>死亡现场帧（<c>IsKill</c>）是否总是保留。</summary>
         public static ConfigEntry<bool> KeepKillFrames { get; private set; }
+
+        /// <summary>死亡现场帧是否只在尸体已报告时保留（配合 <see cref="KeepKillFrames"/>）。</summary>
+        public static ConfigEntry<bool> KeepKillOnlyWhenReported { get; private set; }
+
+        /// <summary>是否填充 7:00 出生位置占位帧。</summary>
+        public static ConfigEntry<bool> SpawnFrame { get; private set; }
+
+        /// <summary>出生位置占位帧的发送延迟（游戏秒）。</summary>
+        public static ConfigEntry<int> SpawnFrameDelaySeconds { get; private set; }
+
+        /// <summary>是否清空所有帧里的剪影（只保留物品、设备、黑暗与攻击时刻）。</summary>
+        public static ConfigEntry<bool> ClearFigures { get; private set; }
 
         /// <summary>是否写拦截日志。</summary>
         public static ConfigEntry<bool> LogDropped { get; private set; }
@@ -57,6 +70,36 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 "KeepKillFrames",
                 true,
                 "死亡现场帧（IsKill=true）是否总是保留（不受 KeepPatterns 限制）。");
+
+            KeepKillOnlyWhenReported = config.Bind(
+                section,
+                "KeepKillOnlyWhenReported",
+                false,
+                "配合 KeepKillFrames：开启后死亡现场帧只有在尸体已被报告时才保留。\n" +
+                "⚠️ 判定发生在发送时刻；未报告的尸体其死亡帧会被直接丢弃，之后报告也不会补发。");
+
+            SpawnFrame = config.Bind(
+                section,
+                "SpawnFrame",
+                false,
+                "是否填充 7:00 的占位帧：每个剪影对应开局时所有人的出生位置。\n" +
+                "该帧在开局 SpawnFrameDelaySeconds 秒后再发送，给客户端留初始化时间；" +
+                "时间取开局当时的 SurviveTime（通常 420 = 7:00）。");
+
+            SpawnFrameDelaySeconds = config.Bind(
+                section,
+                "SpawnFrameDelaySeconds",
+                5,
+                new ConfigDescription(
+                    "出生位置占位帧的发送延迟（游戏秒，0–30）。默认 5。",
+                    new AcceptableValueRange<int>(0, 30)));
+
+            ClearFigures = config.Bind(
+                section,
+                "ClearFigures",
+                false,
+                "剪影后处理：启用后清空所有帧里的剪影（Figures），物品、设备、黑暗、攻击时刻等其余字段不动。\n" +
+                "包括 7:00 出生位置占位帧（启用后该帧也只留空剪影）。");
 
             LogDropped = config.Bind(
                 section,

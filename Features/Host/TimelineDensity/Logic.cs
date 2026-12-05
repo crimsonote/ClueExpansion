@@ -2,6 +2,7 @@
 using ClueDetail.Core;
 using HarmonyLib;
 using Protocol;
+using ServerGameRoom = Server.Game.GameRoom;
 using ServerTimelineRecorder = Server.Game.TimelineRecorder;
 
 namespace ClueDetail.Features.Host.TimelineDensity
@@ -25,7 +26,13 @@ namespace ClueDetail.Features.Host.TimelineDensity
                     return true;
                 }
 
-                return TimelineDensityLogic.ShouldSend(frame);
+                if (!TimelineDensityLogic.ShouldSend(frame))
+                {
+                    return false;
+                }
+
+                TimelineDensityLogic.PostProcess(frame);
+                return true;
             }
         }
     }
@@ -49,13 +56,27 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 return true;
             }
 
-            // 死亡现场帧：默认总是保留。
-            if (TimelineDensityFeature.KeepKillFrames == null
-                || TimelineDensityFeature.KeepKillFrames.Value)
+            // 死亡现场帧：默认总是保留；KeepKillOnlyWhenReported 时要求尸体已报告。
+            if (frame.IsKill)
             {
-                if (frame.IsKill)
+                bool keepKill = TimelineDensityFeature.KeepKillFrames == null
+                    || TimelineDensityFeature.KeepKillFrames.Value;
+                if (keepKill)
                 {
-                    return true;
+                    bool requireReport = TimelineDensityFeature.KeepKillOnlyWhenReported != null
+                        && TimelineDensityFeature.KeepKillOnlyWhenReported.Value;
+                    if (!requireReport || IsKillReported(frame))
+                    {
+                        return true;
+                    }
+
+                    if (TimelineDensityFeature.ShouldLog)
+                    {
+                        global::ClueDetail.Core.Log.Info(
+                            $"剪影密度：拦截死亡帧 t={frame.Time}（尸体尚未报告）。");
+                    }
+
+                    return false;
                 }
             }
 
@@ -95,6 +116,43 @@ namespace ClueDetail.Features.Host.TimelineDensity
             }
 
             return keep;
+        }
+
+        /// <summary>清空剪影的后处理（放行之后、原版广播之前执行）。</summary>
+        internal static void PostProcess(TimelineFrame frame)
+        {
+            if (frame == null)
+            {
+                return;
+            }
+
+            if (TimelineDensityFeature.ClearFigures == null
+                || !TimelineDensityFeature.ClearFigures.Value)
+            {
+                return;
+            }
+
+            frame.Figures.Clear();
+        }
+
+        /// <summary>该死亡帧对应的尸体是否已经报告（按 DeadTime 匹配 <c>GameRoom.CorpseMetas</c>）。</summary>
+        private static bool IsKillReported(TimelineFrame frame)
+        {
+            ServerGameRoom room = ServerGameRoom.Instance;
+            if (room == null || room.CorpseMetas == null)
+            {
+                return false;
+            }
+
+            foreach (var meta in room.CorpseMetas.Values)
+            {
+                if (meta != null && meta.DeadTime == frame.Time && meta.IsReport)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static List<string[]> GetPatterns()
