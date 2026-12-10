@@ -553,9 +553,11 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 33. **尸体翻出冷却（ClueCorpseHideCooldown，Host，默认关闭）**（2026-12-10，待实机）：
     `Features/Host/CorpseHideCooldown/`。口径：尸体**真正出现在场上之后** `CooldownSeconds`
     （默认 5，0–600，热读）游戏秒内不允许再被丢入隐藏点；每具尸体独立计时；
-    `SameDeviceOnly` 可切「只禁同点」。起始延迟按路径可调（`StartDelay*Seconds`：
-    水池/柜子 0、法阵 2、黑洞 4 —— 对应客户端 `CoSummonReveal` 1.1s / `CoWarpReveal` 3.1s，
-    向上取整；动画期放行）。时钟用 `SurviveTime`（整数秒，误差 ≤1 秒）。
+    `SameDeviceOnly` 可切「只禁同点」。冷却起点 = 翻出时刻 + **内置动画补偿**
+    （水池/柜子 0、法阵 2、黑洞 4 —— 对应客户端 `CoSummonReveal` 1.1s / `CoWarpReveal` 3.1s，
+    向上取整；补偿是 `Logic.cs` 常量，不暴露成配置；动画期放行）。
+    服务端观测不到客户端协程结束（无回执），纯服务端只能这样推算；要真判定得客户端上报，不做。
+    时钟用 `SurviveTime`（整数秒，误差 ≤1 秒）。
     挂点：`Corpse.Surface` 记账；`Player.UseCorpseDeadlyTrick` 主拦截（广播前）；
     `Corpse.HideInto` 兜底；`Warp/Cabinet.StoreExistingCorpse` 防半状态；`GameRoom.StartSurvive` 清空。
     纯服务端，不新增协议/客户端表现；机制、行号与验证清单：`docs/尸体翻出冷却.md`。
