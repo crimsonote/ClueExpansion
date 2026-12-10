@@ -1,5 +1,9 @@
-﻿using ServerCorpse = Server.Game.Corpse;
+﻿using ServerCabinet = Server.Game.Cabinet;
+using ServerCorpse = Server.Game.Corpse;
+using ServerDeadlyTrickStage = Server.Game.DeadlyTrickStage;
+using ServerDeviceManager = Server.Game.DeviceManager;
 using ServerTimeManager = Server.Game.TimeManager;
+using ServerWarp = Server.Game.Warp;
 
 namespace ClueDetail.Features.Host.CorpseHideCooldown
 {
@@ -18,10 +22,14 @@ namespace ClueDetail.Features.Host.CorpseHideCooldown
 
         /// <summary>记录一具尸体刚被翻出。</summary>
         /// <remarks>
-        /// 只在「调用前确实藏着」时由 <c>Patch.SurfaceHook</c> 调用（0.2.2 Server.Game/Corpse.cs:426），
-        /// 所以 <c>Warp.SurfaceHiddenCorpse</c> 对同一设备里其它尸体的递归 <c>Surface</c>
-        /// （0.2.2 Server.Game/Warp.cs:270）不会被重复计时 —— 它们要么本来就藏着、各自有记录，
-        /// 要么已翻出、<c>Surface</c> 本身是空操作。
+        /// 只在「调用前确实藏着」时由 <c>Patch.SurfaceHook</c> 调用（0.2.2 Server.Game/Corpse.cs:426）。
+        /// <para>
+        /// 冷却起点不是翻出那一刻，而是 <c>翻出时刻 + 该路径的起始延迟</c>：
+        /// 服务端 <c>Surface</c> 只是把尸体 <c>RevealAt</c> 出来，客户端还要播翻出动画 ——
+        /// 法阵 <c>CoSummonReveal</c> 约 1.1 秒（0.2.2 客户端 Corpse.cs:236），
+        /// 黑洞 <c>CoWarpReveal</c> 约 3.1 秒（同文件 :252），水池/柜子没有额外的浮现协程。
+        /// 延迟按整数秒向上取整，保证「动画还没播完就拦」的情况不会发生。
+        /// </para>
         /// </remarks>
         internal static void NoteSurfaced(ServerCorpse corpse, int hideDeviceId)
         {
@@ -35,9 +43,11 @@ namespace ClueDetail.Features.Host.CorpseHideCooldown
                 return;
             }
 
+            int now = Now;
             HideCooldownState.LastSurfaced[corpse.DeviceInfo.DeviceId] = new SurfaceRecord
             {
-                At = Now,
+                SurfacedAt = now,
+                At = now + StartDelayFor(hideDeviceId),
                 DeviceId = hideDeviceId,
             };
         }
@@ -69,9 +79,15 @@ namespace ClueDetail.Features.Host.CorpseHideCooldown
 
             // 换局时 SurviveTime 从 420 重来（0.1.18 :181787 同款口径），时间会回退。
             // 正常路径已经由 StartSurvive 清空，这里只是双保险。
-            if (now < record.At)
+            if (now < record.SurfacedAt)
             {
                 HideCooldownState.LastSurfaced.Remove(corpseId);
+                return false;
+            }
+
+            // 翻出动画还没播完：尸体还没真正出现在场上，冷却尚未开始，放行。
+            if (now < record.At)
+            {
                 return false;
             }
 
@@ -99,6 +115,47 @@ namespace ClueDetail.Features.Host.CorpseHideCooldown
         internal static void Reset()
         {
             HideCooldownState.Reset();
+        }
+
+        /// <summary>按隐藏点类型取「翻出后到冷却开始」的延迟秒数。</summary>
+        /// <remarks>
+        /// 设备分类与动画依据（0.2.2）：
+        /// <list type="bullet">
+        /// <item>水池 <c>DeadlyTrickStage</c> SubType 2：<c>RevealAt</c> + 水花音效，无浮现协程 → 默认 0；</item>
+        /// <item>法阵 <c>DeadlyTrickStage</c> SubType 3：客户端 <c>CoSummonReveal</c> 约 1.1 秒 → 默认 2；</item>
+        /// <item>柜子 <c>Cabinet</c>：<c>RevealAt</c> + 开门音效，无浮现协程 → 默认 0；</item>
+        /// <item>黑洞 <c>Warp</c>：客户端 <c>CoWarpReveal</c> 约 3.1 秒 → 默认 4。</item>
+        /// </list>
+        /// 取整是**向上**取到整数秒（宁可多等，也不在动画中途开始计时）。
+        /// </remarks>
+        private static int StartDelayFor(int hideDeviceId)
+        {
+            ServerDeviceManager dm = ServerDeviceManager.Instance;
+            var device = dm == null ? null : dm.GetDeviceById(hideDeviceId);
+            if (device == null)
+            {
+                return 0;
+            }
+
+            if (device is ServerDeadlyTrickStage stage)
+            {
+                bool isOccult = stage.DeviceData != null && stage.DeviceData.SubType == 3;
+                return isOccult
+                    ? CorpseHideCooldownFeature.StartDelayOccultValue
+                    : CorpseHideCooldownFeature.StartDelayPondValue;
+            }
+
+            if (device is ServerWarp)
+            {
+                return CorpseHideCooldownFeature.StartDelayWarpValue;
+            }
+
+            if (device is ServerCabinet)
+            {
+                return CorpseHideCooldownFeature.StartDelayCabinetValue;
+            }
+
+            return 0;
         }
     }
 }
