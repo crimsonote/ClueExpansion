@@ -171,6 +171,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 | **任务满报告延迟 + 两次选人**：拦截收口、倒计时冻结、两阶段全局重置、匿名先到先得、中途加入边界 | `docs/任务满报告延迟与两次选人.md` |
 | **搜索次数上限**：服务端 clamp 点、滑条档位、覆盖开关、与 ClueClient 的冲突 | `docs/搜索次数上限.md` |
 | **剪影密度**：7:00 出生位置占位帧、死亡帧仅报告保留、清空剪影 | `docs/剪影密度.md` |
+| **尸体翻出冷却**：翻出后 N 秒内禁止再藏、每具尸体独立、四种藏尸入口与半状态防护 | `docs/尸体翻出冷却.md` |
 | 一次性调查、被证伪的方案、脚本 | `D:\git\DT_Tools\.tmps\`（**不进任何仓库**） |
 
 ## 5. 游戏 API 锚点（0.1.18）→ `docs/游戏API锚点.md`
@@ -549,6 +550,13 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `ladder` = 17 档（依赖 `OnScanLimitChanged` 把下标翻译成真实值）；③ 保留「每台设备每局一次」。
     ⚠️ 不要用 `int.MaxValue`（`ScanLimit + 3` 溢出成负数）；
     ⚠️ 与 ClueClient 的 `[ClueSearchLimit]` 不要同装。机制与验证清单：`docs/搜索次数上限.md`。
+33. **尸体翻出冷却（ClueCorpseHideCooldown，Host，默认关闭）**（2026-12-10，待实机）：
+    `Features/Host/CorpseHideCooldown/`。口径：尸体被从隐藏点翻出后 `CooldownSeconds`
+    （默认 5，0–600，热读）游戏秒内不允许再被丢入隐藏点；每具尸体独立计时；
+    `SameDeviceOnly` 可切「只禁同点」。时钟用 `SurviveTime`（整数秒，误差 ≤1 秒）。
+    挂点：`Corpse.Surface` 记账；`Player.UseCorpseDeadlyTrick` 主拦截（广播前）；
+    `Corpse.HideInto` 兜底；`Warp/Cabinet.StoreExistingCorpse` 防半状态；`GameRoom.StartSurvive` 清空。
+    纯服务端，不新增协议/客户端表现；机制、行号与验证清单：`docs/尸体翻出冷却.md`。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）
