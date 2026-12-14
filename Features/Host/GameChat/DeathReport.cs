@@ -141,10 +141,59 @@ namespace ClueDetail.Features.Host.GameChat
                     name = "#" + corpse.ID;
                 }
 
+                // 关闭时完全保持原样；开启时只改「自动报告尸体」的位置口径。
+                if (AutoReportedFoundLocationEnabled && IsAutoReported(room, corpse))
+                {
+                    // 发现位置 = 原版尸体档案口径：RoomId = GetArea(DeviceInfo.Pos)（0.2.3 :319）。
+                    string foundRoom = RoomNameAt(corpse.DeviceInfo?.Pos, "未知位置");
+                    lines.Add($"{name}在{when}死于{cause}，被发现于{foundRoom}。");
+                    continue;
+                }
+
                 lines.Add($"{name}在{when}于{roomName}死于{cause}。");
             }
 
             return lines;
+        }
+
+        /// <summary>自动报告尸体 = 自动进入调查、不是玩家手动按 E 报告。</summary>
+        private static bool IsAutoReported(ServerGameRoom room, ServerCorpse corpse)
+        {
+            if (room == null || room.CorpseMetas == null || corpse == null)
+            {
+                return false;
+            }
+
+            if (!room.CorpseMetas.TryGetValue(corpse.ID, out var meta) || meta == null)
+            {
+                return false;
+            }
+
+            return meta.DiscoverdDone && !meta.IsReport;
+        }
+
+        /// <summary>把一个坐标反查成房间名；越界/取不到时用 fallback。</summary>
+        private static string RoomNameAt(PosInfo pos, string fallback)
+        {
+            if (pos == null)
+            {
+                return fallback;
+            }
+
+            try
+            {
+                var area = ServerAreaManager.Instance.GetArea(pos);
+                if (area != null && area.Data != null)
+                {
+                    return RoomNameOf(area.Data.DataId);
+                }
+            }
+            catch
+            {
+                // 贴边坐标会让 GetArea 抛异常；退回 fallback 即可。
+            }
+
+            return fallback;
         }
 
         private static bool HasScanned(int playerId, int corpseId)

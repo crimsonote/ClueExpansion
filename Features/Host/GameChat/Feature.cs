@@ -51,6 +51,18 @@ namespace ClueDetail.Features.Host.GameChat
         /// <summary>会议开局报告末尾是否追加“已搜索尸体的死亡信息”。</summary>
         public static ConfigEntry<bool> DeathSummary { get; private set; }
 
+        /// <summary>
+        /// 死亡报告是否提供「自动报告尸体」的发现位置。
+        /// </summary>
+        /// <remarks>
+        /// 关闭（默认）= 完全保持原样（模糊/精确时间 + 死亡房间 + 死因）。
+        /// 开启 = 只把「自动报告尸体」（<c>DiscoverdDone &amp;&amp; !IsReport</c>，自动进入调查、
+        /// 非玩家手动报告）改为「…死于X，被发现于&lt;尸体当前位置&gt;」；
+        /// 位置复用原版尸体档案口径 <c>Corpse.SendScanInfo</c> 的
+        /// <c>RoomId = GetArea(DeviceInfo.Pos)</c>。手动报告行不变。
+        /// </remarks>
+        public static ConfigEntry<bool> AutoReportedFoundLocation { get; private set; }
+
         /// <summary>单条聊天消息最多渲染 2 行（0.2.0 <c>TrialChatEntry.MAX_LINES = 2</c>，:96930）。</summary>
         /// <remarks>
         /// 0.2.0 的聊天面板改成了 <c>UI_TrialChat</c> / <c>TrialChatEntry</c>：气泡最多 2 行，
@@ -60,6 +72,10 @@ namespace ClueDetail.Features.Host.GameChat
         internal const int MaxLinesPerMessage = 2;
 
         internal static bool DeathSummaryEnabled => DeathSummary == null || DeathSummary.Value;
+
+        /// <summary>自动报告尸体是否改用「被发现于当前位置」。</summary>
+        internal static bool AutoReportedFoundLocationEnabled =>
+            AutoReportedFoundLocation != null && AutoReportedFoundLocation.Value;
 
         public static void Bind(ConfigFile config, string section)
         {
@@ -81,6 +97,16 @@ namespace ClueDetail.Features.Host.GameChat
                 "会议开局线索报告的最末尾，为“已经扫描过尸体”的玩家追加基本死亡信息：\n" +
                 "死者昵称 / 模糊或精确死亡时间 / 死亡房间 / 死因（刀伤、黑洞、魔法、溺水、其他）。\n" +
                 "死者与旁观者自动获得全部线索，因此也会收到全部死亡信息。");
+
+            AutoReportedFoundLocation = config.Bind(
+                section,
+                "AutoReportedFoundLocation",
+                false,
+                "死亡报告是否提供「自动报告尸体」的发现位置。\n" +
+                "自动报告 = 尸体自动进入调查（不是玩家手动按 E 报告）。\n" +
+                "关闭（默认）= 完全保持原样（于<死亡房间>死于死因）。\n" +
+                "开启 = 自动报告尸体改为「…死于X，被发现于<尸体当前位置所在房间>」；\n" +
+                "位置复用原版尸体档案口径 DeviceInfo.Pos。手动报告行不受影响。");
         }
 
         /// <summary>

@@ -208,6 +208,11 @@
 - 时间：`Corpse.GetDisplayTime`——已报告为精确，未报告为 `开始 ~ 结束` 模糊区间。
 - 死因：默认按直接死亡事件判定。普通刀杀和黑自己的 Q 处决都记 `刀伤`；只有 DTTrap 机关在 `OnDead` 前写一次性提示（溺水/魔法/黑洞）。尸体被搬进水池/法阵不会改变死因。项圈、审判处决等非 Murder 标 `其他`。
 - 开关：`[GameChat] DeathSummary`（默认 true）。
+- 可选：`[GameChat] AutoReportedFoundLocation`（默认 false）——**关闭时完全保持原样**；
+  开启时只把「自动报告尸体」（自动进入调查、`DiscoverdDone && !IsReport`）改为
+  `昵称在[时间]死于[死因]，被发现于[尸体当前位置所在房间]。`
+  位置复用原版尸体档案口径（`Corpse.SendScanInfo` 的 `RoomId = GetArea(DeviceInfo.Pos)`，
+  0.2.3 :319）。手动报告行不变。
 - 新一局进入 `Survive` 时清空死因缓存和待定机关提示；死因不再读取 `DeathPond*` / `DeathOccultStageId` / `DeathWarp` 这些藏尸字段。
 - `NoteDeath` 会记录一条诊断日志：`pid / type / cause / 是否机关提示`。
 - 扫描记录来自 `DeviceManager.Scan` 的 Postfix；换局清空。
