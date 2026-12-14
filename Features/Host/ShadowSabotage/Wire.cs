@@ -470,10 +470,10 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                         continue;
                     }
 
-                    bool dark = p.Color == EPlayerColor.Dark
-                        || (p.Color == EPlayerColor.Black
-                            && ShadowSabotageFeature.AllowBlackSabotage != null
-                            && ShadowSabotageFeature.AllowBlackSabotage.Value);
+                    // 通知收件人：黑方全体（Black + Dark）都算 dark 阵营。
+                    // AllowBlackSabotage 只决定「黑方能否按 E 破坏」，不决定「能否收到破坏通知」——
+                    // 之前把它绑进判定，cfg 默认 false 时黑（Black）收不到箭头，只有黑幕收到。
+                    bool dark = p.Color == EPlayerColor.Dark || p.Color == EPlayerColor.Black;
                     if (dark != toDark)
                     {
                         continue;

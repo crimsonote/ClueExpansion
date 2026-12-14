@@ -4,86 +4,61 @@ using ClueDetail.Core;
 namespace ClueDetail.Features.Host.CorpseHideCooldown
 {
     /// <summary>
-    /// 尸体翻出冷却：一具尸体被从隐藏点翻出后，短时间内不允许再次被丢入隐藏点。
+    /// 尸体翻出冷却的**扩展**：原版 0.2.3 热修（2026-12-11）已内置「翻出后按尸体冷却」，
+    /// 本模块默认关闭，只在需要额外延长时启用。
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 纯服务端（Host）拦截，不新增任何自定义协议或客户端表现：命中时只是不广播原版
-    /// <c>S_DEADLY_TRICK</c>，装了与没装本模块的客户端表现一致 —— 都是「这次藏尸没发生」。
+    /// 原版行为（0.2.3 热修，<c>Server.Game/Corpse.cs</c>）：尸体被翻出时 <c>Surface</c> 写
+    /// <c>_trickReadyTime = now + (CorpseRevealMs + 3000) / 1000</c>；<c>Player.UseCorpseDeadlyTrick</c>
+    /// 用 <c>Corpse.IsTrickCooling</c> 拒绝。冷却时长由藏尸点决定（水池/柜子 3 秒、法阵 4.1 秒、
+    /// 黑洞 6.1 秒），客户端另有同公式的本地镜像用于输入门控。
     /// </para>
     /// <para>
-    /// 为什么在好几个点重复拦：<c>Corpse.HideInto</c>（0.2.2 Server.Game/Corpse.cs:204）是最终收口，
-    /// 但黑洞 / 柜子的 <c>StoreExistingCorpse</c> 在它前后还有副作用
-    /// （<c>Warp.SetCorpseHidden</c>、柜子弹出旧尸体 / 踢出藏柜玩家），只拦收口会留下半状态。
-    /// 详见 <c>Logic.TryBlock</c> 与 <c>Patch</c> 各补丁的注释。
+    /// 本模块不重复实现判定：只在原版 <c>Surface</c> 的 Postfix 里把官方冷却值再加
+    /// <c>ExtraSeconds</c>；判定位置仍是原版的 <c>Player.UseCorpseDeadlyTrick</c>。
     /// </para>
     /// <para>
-    /// 计时用 <c>TimeManager.SurviveTime</c>（整数秒），与本模块其余 CD 同源；
-    /// 允许 1 秒的整数秒误差（实际拦截 4~5 秒）。改 <c>.cfg</c> 立即生效，不必重启。
-    /// </para>
-    /// <para>
-    /// 冷却**不是**从服务端 <c>Surface</c> 那一刻开始，而是等客户端翻出动画播完、
-    /// 尸体真正出现在场上后才开始。服务端观测不到客户端协程结束（没有回执），
-    /// 所以按客户端反编译出的固定动画时长做**内置补偿**（见 <c>Logic.StartDelayFor</c>）；
-    /// 不再把每条路径的延迟暴露成配置项。
+    /// 纯服务端（Host），不新增自定义协议或客户端表现；<c>ExtraSeconds = 0</c> 时功能空转。
     /// </para>
     /// </remarks>
     [PatchFeature(
         "ClueCorpseHideCooldown",
-        "尸体翻出冷却（实验性，默认关闭）：一具尸体被从隐藏点（水池/法阵/柜子/黑洞）翻出后，" +
-        "等该路径的翻出动画播完（内置补偿）、尸体真正出现在场上，再开始计算 N 秒禁藏；" +
-        "每具尸体独立计时。纯服务端拦截，不新增客户端表现。",
+        "尸体翻出冷却（扩展，默认关闭）：原版 0.2.3 热修已内置「翻出后按尸体冷却（翻出动画时长 + 3 秒）」；" +
+        "本模块只在其之上追加额外的禁藏秒数，0 = 完全使用原版。纯服务端，不新增客户端表现。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
     internal partial class CorpseHideCooldownFeature
     {
-        /// <summary>翻出后的禁藏秒数（游戏秒；0 = 关闭）。</summary>
-        public static ConfigEntry<int> CooldownSeconds { get; private set; }
+        /// <summary>在原版冷却之上额外延长的秒数（0 = 只使用原版冷却）。</summary>
+        public static ConfigEntry<int> ExtraSeconds { get; private set; }
 
-        /// <summary>true = 只拦「丢回同一个隐藏点」；false = 任何隐藏点都拦。</summary>
-        public static ConfigEntry<bool> SameDeviceOnly { get; private set; }
-
-        /// <summary>拦截时是否给操作者本人发一个原版失败音。</summary>
+        /// <summary>官方拒绝时是否给操作者本人发原版失败音。</summary>
         public static ConfigEntry<bool> DenySfx { get; private set; }
 
         public static void Bind(ConfigFile config, string section)
         {
-            CooldownSeconds = config.Bind(
+            ExtraSeconds = config.Bind(
                 section,
-                "CooldownSeconds",
-                5,
+                "ExtraSeconds",
+                0,
                 new ConfigDescription(
-                    "尸体真正出现在场上之后，多少游戏秒内不允许再次被丢入隐藏点（每具尸体独立计时）。\n" +
-                    "0 = 关闭。按游戏秒计算，允许 1 秒的整数秒误差（实际拦截 4~5 秒）。\n" +
-                    "各路径的翻出动画时长由代码内置补偿，不需要配置；改完立即生效，不必重启。",
+                    "在原版「翻出动画时长 + 3 秒」冷却之上额外延长的秒数（每具尸体独立计时）。\n" +
+                    "0 = 完全使用原版冷却（功能空转）；>0 = 原版冷却 + 本值。\n" +
+                    "原版冷却时长由藏尸点决定：水池/柜子 3 秒、法阵 4.1 秒、黑洞 6.1 秒。\n" +
+                    "改完立即生效，不必重启。",
                     new AcceptableValueRange<int>(0, 600)));
-
-            SameDeviceOnly = config.Bind(
-                section,
-                "SameDeviceOnly",
-                false,
-                "false = 冷却期内任何隐藏点都拒绝（默认，最严格）；\n" +
-                "true = 只有丢回「刚把它翻出来的那个隐藏点」才拒绝，丢到别的隐藏点放行。");
 
             DenySfx = config.Bind(
                 section,
                 "DenySfx",
                 false,
-                "被拒绝时是否给操作者本人播放原版失败音（ESoundType.FailedSfx）。\n" +
+                "官方冷却期内藏尸被拒时，是否给操作者本人播放原版失败音（ESoundType.FailedSfx）。\n" +
                 "只发给他自己，未装本模块的客户端也能正常播放。默认关闭。");
         }
 
-        /// <summary>热关闭：清掉所有计时，避免下次开启把旧时间戳当成冷却。</summary>
-        public static void OnDisabled()
-        {
-            Logic.Reset();
-        }
-
-        /// <summary>当前配置的冷却秒数（未绑定时按 0 处理 = 关闭）。</summary>
-        internal static int CooldownValue => CooldownSeconds == null ? 0 : CooldownSeconds.Value;
-
-        /// <summary>是否只拦同一个隐藏点。</summary>
-        internal static bool SameDeviceOnlyValue => SameDeviceOnly != null && SameDeviceOnly.Value;
+        /// <summary>额外延长的秒数（未绑定时按 0 处理 = 关闭）。</summary>
+        internal static int ExtraValue => ExtraSeconds == null ? 0 : ExtraSeconds.Value;
 
         /// <summary>是否播放失败音。</summary>
         internal static bool DenySfxValue => DenySfx != null && DenySfx.Value;

@@ -401,5 +401,6 @@ namespace ClueDetail.Features.Both.SearchLimit
 
             return null;
         }
+
     }
 }

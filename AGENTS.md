@@ -1,4 +1,4 @@
-﻿# ClueDetail 开发规范
+# ClueDetail 开发规范
 
 《Deadly Trick》的**独立** BepInEx 5 插件，用于还原 0.1.18 从线索里移除的「详细活动」。
 
@@ -550,17 +550,14 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `ladder` = 17 档（依赖 `OnScanLimitChanged` 把下标翻译成真实值）；③ 保留「每台设备每局一次」。
     ⚠️ 不要用 `int.MaxValue`（`ScanLimit + 3` 溢出成负数）；
     ⚠️ 与 ClueClient 的 `[ClueSearchLimit]` 不要同装。机制与验证清单：`docs/搜索次数上限.md`。
-33. **尸体翻出冷却（ClueCorpseHideCooldown，Host，默认关闭）**（2026-12-10，待实机）：
-    `Features/Host/CorpseHideCooldown/`。口径：尸体**真正出现在场上之后** `CooldownSeconds`
-    （默认 5，0–600，热读）游戏秒内不允许再被丢入隐藏点；每具尸体独立计时；
-    `SameDeviceOnly` 可切「只禁同点」。冷却起点 = 翻出时刻 + **内置动画补偿**
-    （水池/柜子 0、法阵 2、黑洞 4 —— 对应客户端 `CoSummonReveal` 1.1s / `CoWarpReveal` 3.1s，
-    向上取整；补偿是 `Logic.cs` 常量，不暴露成配置；动画期放行）。
-    服务端观测不到客户端协程结束（无回执），纯服务端只能这样推算；要真判定得客户端上报，不做。
-    时钟用 `SurviveTime`（整数秒，误差 ≤1 秒）。
-    挂点：`Corpse.Surface` 记账；`Player.UseCorpseDeadlyTrick` 主拦截（广播前）；
-    `Corpse.HideInto` 兜底；`Warp/Cabinet.StoreExistingCorpse` 防半状态；`GameRoom.StartSurvive` 清空。
-    纯服务端，不新增协议/客户端表现；机制、行号与验证清单：`docs/尸体翻出冷却.md`。
+33. **尸体翻出冷却（ClueCorpseHideCooldown，Host，默认关闭；原版 0.2.3 热修已内置）**（2026-12-11 重构，待实机）：
+    游戏 0.2.3 热修（2026-12-11 12:24）已把「翻出后按尸体冷却」写进原版：
+    `Server.Game.Corpse.Surface` 设 `_trickReadyTime = now + (CorpseRevealMs + 3000)/1000`
+    （水池/柜子 3s、法阵 4.1s、黑洞 6.1s）；`Player.UseCorpseDeadlyTrick` 用 `Corpse.IsTrickCooling` 拒绝。
+    本模块**不再重复判定**，只做扩展：`Corpse.Surface` Postfix 反射 `_trickReadyTime` 加
+    `ExtraSeconds`（默认 0 = 纯原版行为）；`UseCorpseDeadlyTrick` Prefix 只读冷却状态、按需补失败音，不拦截。
+    自建计时表/动画补偿/4 个拦截点与 `State.cs` 已删除。低于 0.2.3 热修时字段缺失 → 记 Warn 并降级为不延长。
+    机制、锚点与验证清单：`docs/尸体翻出冷却.md`。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）

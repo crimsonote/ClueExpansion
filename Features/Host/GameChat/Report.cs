@@ -145,10 +145,11 @@ namespace ClueDetail.Features.Host.GameChat
             if (DeathSummaryEnabled)
             {
                 List<string> deaths = BuildDeathLines(room, player, seesAll);
-                if (deaths.Count > 0)
+                for (int i = 0; i < deaths.Count; i++)
                 {
-                    deaths.Insert(0, "【死亡信息】");
-                    Reply(room, player, null, deaths);
+                    // 每条死亡信息单独一个气泡：不再加「【死亡信息】」标题行，
+                    // 也不把多条挤进同一个气泡（长昵称会把后面的死因挤掉）。
+                    Reply(room, player, null, new List<string> { deaths[i] });
                 }
             }
         }

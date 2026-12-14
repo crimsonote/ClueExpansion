@@ -63,6 +63,24 @@ namespace ClueDetail.Features.Host.TimelineDensity
                             return false;
                         }
                     }
+                    if (mode == "cron_or_reported" && !TimelineDensityLogic.IsKillReported(frame))
+                    {
+                        if (TimelineDensityLogic.MatchesKeepPatterns(frame))
+                        {
+                            // 命中 KeepPatterns：直接保留作案帧（不降级、不缓存）。
+                        }
+                        else
+                        {
+                            // 未命中且未报告：缓存，报告后补发；本次不发出。
+                            KillFrameCache.Stash(frame);
+                            if (TimelineDensityFeature.ShouldLog)
+                            {
+                                global::ClueDetail.Core.Log.Info(
+                                    $"剪影密度：未报告死亡帧 t={frame.Time} 未命中 KeepPatterns，缓存待报告补发。");
+                            }
+                            return false;
+                        }
+                    }
                 }
 
                 if (!TimelineDensityLogic.ShouldSend(frame))
@@ -124,6 +142,11 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 {
                     // 已报告 → 正常死亡帧；未报告的降级/丢弃已在 Hook 里处理。
                     return IsKillReported(frame);
+                }
+
+                if (killMode == "cron_or_reported")
+                {
+                    return IsKillReported(frame) || MatchesKeepPatterns(frame);
                 }
             }
 
@@ -209,6 +232,11 @@ namespace ClueDetail.Features.Host.TimelineDensity
             if (value == "reported_masked")
             {
                 return "reported_masked";
+            }
+
+            if (value == "cron_or_reported")
+            {
+                return "cron_or_reported";
             }
 
             if (value == "never" || value == "false" || value == "0" || value == "off")

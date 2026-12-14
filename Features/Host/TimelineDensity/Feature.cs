@@ -73,9 +73,11 @@ namespace ClueDetail.Features.Host.TimelineDensity
                     "· reported_masked = 未报告时命中 KeepPatterns 的帧降级为非作案幕发出" +
                     "（保留人物剪影、不显示作案高亮），报告后补发 IsKill=true 覆盖；" +
                     "未报告且未命中 KeepPatterns 的帧直接丢弃；\n" +
+                    "· cron_or_reported = 命中 KeepPatterns 直接保留作案帧；未命中但已报告也保留；" +
+                    "两者都不满足才不保留（未报告先缓存，报告后补发 IsKill=true）；\n" +
                     "· never = 不特殊保留，交给 KeepPatterns 决定。\n" +
                     "兼容旧 cfg 的 true/false（true→always，false→never）。",
-                    new AcceptableValueList<string>("always", "reported", "reported_masked", "never")));
+                    new AcceptableValueList<string>("always", "reported", "reported_masked", "cron_or_reported", "never")));
 
             SpawnFrame = config.Bind(
                 section,
