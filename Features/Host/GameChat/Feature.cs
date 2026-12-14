@@ -142,9 +142,11 @@ namespace ClueDetail.Features.Host.GameChat
             ChatCommandTable.Register(new ChatCommandDef
             {
                 Name = "help",
-                Aliases = new[] { "h" },
+                // 不再声明 /h 别名：实机 /h 不接收（被其它模块/原版先处理），
+                // 帮助里也不该再显示一个不可用的名字。
+                Aliases = new string[0],
                 Usage = string.Empty,
-                Description = "这份帮助（= /help）",
+                Description = "这份帮助",
                 Channels = ChatChannelMask.Public,
                 HelpPhases = ChatPhaseMask.Any,
                 // ⚠️ 只报到、不吞：让链上后面的模块（捉迷藏等）继续报各自的帮助。
