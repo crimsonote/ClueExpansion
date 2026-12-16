@@ -17,6 +17,8 @@
 7. **藏尸**：任何 `Device.AddHiddenCorpse`（原版 DT、`Warp.StoreCorpse`、拖拽、模组）都会让对应破坏立即失效；
    DT 触发时再查一次。已写下的破坏线索保留。
 8. **出刀次数**：每次实际死亡 `RemainKill -= 1`；扣到 0 立即失效所有已武装陷阱，且不能继续武装。
+   ⚠️ 2026-12-16：触发后到延迟死亡之间黑若已经自己出刀/用 DT（原版 `UseWeapon`/`UseDeadlyTrick` 命中即 `ConsumeKillAndRearm`），
+   延迟到点的 `OnTrapKilled` 发现 `RemainKill` 已低于触发时记录值就**跳过陷阱这一刀**（不重复扣），仍做 `SyncPins` / 刀数归零的 `InvalidateAllArmed`。
 9. **黑交互**：`BlackMode` 三档，见 §4。三种都不会让黑死亡。
 
 ## 1. 三处设施
@@ -61,6 +63,15 @@
 - 黑洞：`Warp.InteractMain`（电脑室端）与 `Warp.InteractMagic`（图书馆端）。只有确定死亡时才 `return false`
   阻止传送；其他情况放行原版。死亡在操作端，约 2.5 秒后 `DeathWarp = WarpScience` + `OnDead`。
 - 延迟死亡执行前会再次确认：仍在 Survive、目标存活、目标不是黑。
+- **延迟窗口内的黑出刀边界**（2026-12-16）：
+  - 黑在窗口内出刀：原版 `Player.OnDamaged` 的武器分支是 `PushAfter(400, → OnDead)`（0.2.3 `Player.cs:924-938`），
+    且 `UseWeapon` 在命中当场就 `ConsumeKillAndRearm`（`Player.cs:1311-1313`）。
+  - 刀杀 400ms 先于陷阱到点 → 白死于刀杀（刀伤、正常刀杀剪影/录像）；陷阱延迟回调因 `!victim.IsAlive` 直接返回，
+    不登记剪影、不发陷阱录像、不扣陷阱刀。
+  - 陷阱剩余 ≤400ms 时黑出刀：`DTTrapFeature.OnDamagedHook` 的 Prefix 拦掉这次 `OnDamaged`（让陷阱先到点），
+    避免陷阱死后刀杀的 400ms 回调再改黑 `RecordTime` / 再发一个 `S_RECORD_REPLAY`（撞 key / 多一段）。
+    白仍由陷阱杀死；出刀那刀照原版 `UseWeapon` 已扣，`OnTrapKilled` 跳过陷阱这一刀。
+  - `Death.PendingUntil`（受害者 → 到点时刻）在 `OnStartSurvive` 由 `Death.Reset()` 清空。
 
 ## 4. 黑交互 `BlackMode`
 
@@ -182,6 +193,10 @@
   - **破坏磁带**（黑，武装时）：默认开；
   - **死者死亡磁带**（死者，死亡触发时）：默认关；服务端原生改写首帧，不需要客户端补丁；
   - **同时刻黑镜头**（黑，死亡触发时，排在死亡磁带之后）：默认开，用于揭示黑的位置。
+- **触发瞬间 vs 真正致死**（2026-12-16）：`TryTrigger` 只在触发时 `DTTrapReplay.NoteTriggered()`（记 `_deathSeen`，保护破坏磁带）；
+  `PrepareDeath`（清黑 `RecordTime`、发死亡现场/黑镜头的 `S_RECORD_REPLAY`）与 `TrapSilhouette.Remember` 都延后到
+  延迟回调里确认 `victim` 仍存活、即将被陷阱杀死之后、`OnDead` 之前。刀杀抢先时二者都不执行，
+  不会多出一盘没有对应陷阱死亡的黑镜头，也不会把刀杀帧误判成机关死清掉黑出刀剪影。
 - 调查阶段在原生索取之后，向对应客户端额外发 `S_REQUEST_TAPE`；磁带按 `RecordTime` 与正常刀杀一起排序播放。DTTrap 磁带按实际录制时刻分配 key；同一时刻的死者/黑镜头会在该秒内依次补位，死者排在黑之前。整体仍按时间顺序，不会因为多次机关把 key 推到未来。
 - **多次安装各录一段破坏磁带**（2026-12-16 修复）：`OnArmed` 每次追加 `(黑 pid, key)` 到列表，`RequestTapes` 逐段发 `S_REQUEST_TAPE`。
   此前是单槽 `_sabotageKey`，后一次武装覆盖前一次，调查阶段只索取最后一次 → 回放里只剩最后一次安装。

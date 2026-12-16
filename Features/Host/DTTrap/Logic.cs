@@ -337,6 +337,7 @@ namespace ClueDetail.Features.Host.DTTrap
         {
             TrapStates.ResetAll();
             DTTrapReplay.Clear();
+            Death.Reset();
             EnsureDevices();
             ResetBears();
             SyncAll();
@@ -1463,8 +1464,11 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             SyncVisibility();
-            DTTrapReplay.PrepareDeath(victim, black);
-            Death.Trigger(kind, victim, device, warp, black);
+            // 触发瞬间只记“已有死亡”（保护破坏磁带不被 ClearSabotage 丢掉）；
+            // 真正致死的剪影登记、录像请求（PrepareDeath）延后到延迟回调里确认 victim 还活着之后。
+            DTTrapReplay.NoteTriggered();
+            int beforeKill = black.RemainKill;
+            Death.Trigger(kind, victim, device, warp, black, beforeKill);
             return TriggerResult.Death;
         }
 
@@ -1609,21 +1613,28 @@ namespace ClueDetail.Features.Host.DTTrap
             return false;
         }
 
-        internal static void OnTrapKilled(TrapKind kind)
+        internal static void OnTrapKilled(TrapKind kind, int beforeRemainKill)
         {
             var black = FindBlackPlayer();
             int before = black != null ? black.RemainKill : -1;
 
+            // 触发后到真正致死之间（延迟动画期），黑可能已经自己出刀/用 DT 扣过一刀
+            // （UseWeapon / UseDeadlyTrick 命中即 ConsumeKillAndRearm）。
+            // 这时陷阱这一刀不能再扣，否则同一轮会被扣两次；判定时间仍在原来的 OnTrapKilled 处。
+            bool alreadyConsumed = black != null && beforeRemainKill >= 0 && before < beforeRemainKill;
+
             // 用原版自己的消耗入口：除了 RemainKill--，还会正确处理 CanAttack / 武器冷却。
             // 不能只改 RemainKill：5 人局初始 1 刀时，部分路径会留下“刀数 1、仍可出刀”的不一致。
-            if (black != null)
+            if (black != null && !alreadyConsumed)
             {
                 black.ConsumeKillAndRearm();
             }
 
             int after = black != null ? black.RemainKill : -1;
             global::ClueDetail.Core.Log.Info(
-                $"DT陷阱：消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}。");
+                (alreadyConsumed
+                    ? $"DT陷阱：跳过消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}（动画期间黑已扣过刀，补回多扣）。"
+                    : $"DT陷阱：消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}。"));
 
             SyncPins();
 

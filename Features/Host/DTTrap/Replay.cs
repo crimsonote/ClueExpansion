@@ -81,6 +81,20 @@ namespace ClueDetail.Features.Host.DTTrap
             UsedKeys.Clear();
         }
 
+        /// <summary>
+        /// 陷阱已触发（延迟死亡开始）：只记“已有死亡”，保护破坏磁带不被 ClearSabotage 丢弃。
+        /// </summary>
+        /// <remarks>
+        /// 真正的录像请求（PrepareDeath：清黑 RecordTime、发死亡现场/黑镜头的 S_RECORD_REPLAY）
+        /// 不在这里做，而是延后到 <c>Death</c> 的延迟回调确认受害者还活着、即将被陷阱杀死时。
+        /// 否则动画期间黑出刀把白砍死（刀杀抢先）时，会多出一盘没有对应陷阱死亡的黑镜头，
+        /// 且与刀杀在 400ms 回调里设置的 RecordTime / S_RECORD_REPLAY 撞 key。
+        /// </remarks>
+        internal static void NoteTriggered()
+        {
+            _deathSeen = true;
+        }
+
         /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带（每次安装各记一段）。</summary>
         internal static void OnArmed(ServerGamePlayer black)
         {

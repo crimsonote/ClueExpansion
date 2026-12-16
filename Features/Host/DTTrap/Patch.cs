@@ -15,6 +15,32 @@ namespace ClueDetail.Features.Host.DTTrap
     /// <summary>DT 陷阱的全部 Harmony 挂点。补丁类必须是功能的直接嵌套类型。</summary>
     internal partial class DTTrapFeature
     {
+        /// <summary>
+        /// 陷阱延迟窗口末尾（剩余≤400ms）黑出刀命中：跳过这次 <c>OnDamaged</c> 的 400ms 刀杀延迟。
+        /// </summary>
+        /// <remarks>
+        /// 否则陷阱先到点杀死白后，刀杀的 400ms 回调仍会执行 <c>attacker.RecordTime = SurviveTime</c>
+        /// 并再发一个 <c>S_RECORD_REPLAY</c>，把陷阱死亡刚锁好的录像状态改坏/撞 key。
+        /// 白仍由陷阱到点杀死；黑的出刀由 <c>UseWeapon</c> 扣掉，<c>OnTrapKilled</c> 会跳过陷阱这一刀。
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerGamePlayer), nameof(ServerGamePlayer.OnDamaged))]
+        internal static class OnDamagedHook
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(ServerGamePlayer __instance)
+            {
+                if (!FeatureLoader.Enabled<DTTrapFeature>()) return true;
+                try
+                {
+                    return !Death.ShouldLetKnifePreempt(__instance);
+                }
+                catch
+                {
+                    return true;
+                }
+            }
+        }
+
         [HarmonyPatch(typeof(ServerGameRoom), "StartSurvive")]
         internal static class StartSurviveHook
         {
