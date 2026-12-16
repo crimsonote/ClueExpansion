@@ -183,6 +183,9 @@
   - **死者死亡磁带**（死者，死亡触发时）：默认关；服务端原生改写首帧，不需要客户端补丁；
   - **同时刻黑镜头**（黑，死亡触发时，排在死亡磁带之后）：默认开，用于揭示黑的位置。
 - 调查阶段在原生索取之后，向对应客户端额外发 `S_REQUEST_TAPE`；磁带按 `RecordTime` 与正常刀杀一起排序播放。DTTrap 磁带按实际录制时刻分配 key；同一时刻的死者/黑镜头会在该秒内依次补位，死者排在黑之前。整体仍按时间顺序，不会因为多次机关把 key 推到未来。
+- **多次安装各录一段破坏磁带**（2026-12-16 修复）：`OnArmed` 每次追加 `(黑 pid, key)` 到列表，`RequestTapes` 逐段发 `S_REQUEST_TAPE`。
+  此前是单槽 `_sabotageKey`，后一次武装覆盖前一次，调查阶段只索取最后一次 → 回放里只剩最后一次安装。
+  破坏磁带逐条单独发（不合并 `RecordTimes`，避免原版 `trim = list.Count >= 2` 的裁剪分支）。
 - 死者磁带的 `S_TAPE` 出站前由服务端原生改写：首帧剪影固定给黑——黑本来在磁带里就复用他的 Spawn（原版黑影），黑不在磁带里就注入 `IsGhost=true` + `State=Hide`（柜子隐藏态）的替身并用 `RespawnShot` 瞬移出画面；同时用 `AreaShot.CameraTargetId` 把镜头锁到受害者。受害者本人补一个普通 `SpawnShot` 正常出场。
 - 只有原生改写失败时才把 `S_TAPE.TapeCount` 写成魔数 `ReplaySentinel.TapeMarker`；客户端 `ClueTrapReplay`（默认关）作为兜底，只对这条磁带撤销黑影。
 - **HideAndSeek 兼容**：通过反射读取 HS `ReplayFeature.Armed`（`!ModeRuntime.Bypass && PlayOnEnd && IsLoaded("EndReplay")`）判断回放是否真的激活；HS 已加载但 HS_Mode 关闭时 `Armed=false`，本模块正常录制。`Auto` 在 HS 回放激活时完全跳过磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。

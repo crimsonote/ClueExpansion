@@ -21,8 +21,25 @@ namespace ClueDetail.Features.Host.DTTrap
         private static readonly PropertyInfo RecordTimeProperty =
             typeof(ServerGamePlayer).GetProperty("RecordTime", BindingFlags.Public | BindingFlags.Instance);
 
-        private static int _sabotageKey;
-        private static int _sabotagePid;
+        /// <summary>一次武装完成（安装陷阱）对应的破坏磁带：黑是谁、录像 key 是多少。</summary>
+        /// <remarks>
+        /// ⚠️ 必须是列表而不是单槽：每次武装完成都会新发一个 `S_RECORD_REPLAY`，
+        /// 只留最后一个 key 的话，调查阶段 `RequestTapes` 只会索取最后一次，
+        /// 之前每次安装的破坏磁带永远不回放。
+        /// </remarks>
+        private struct SabotageTape
+        {
+            public int Pid;
+            public int Key;
+
+            public SabotageTape(int pid, int key)
+            {
+                Pid = pid;
+                Key = key;
+            }
+        }
+
+        private static readonly List<SabotageTape> _sabotage = new List<SabotageTape>();
         private static int _victimKey;
         private static int _victimPid;
         private static int _blackKey;
@@ -32,6 +49,11 @@ namespace ClueDetail.Features.Host.DTTrap
         private static readonly HashSet<int> UsedKeys = new HashSet<int>();
         private static bool _deathSeen;
         private static bool _hsForceWarned;
+
+        private static int LastSabotageKey
+        {
+            get { return _sabotage.Count > 0 ? _sabotage[_sabotage.Count - 1].Key : 0; }
+        }
 
         /// <summary>破坏被解除/失效且没有死亡：丢弃破坏磁带，避免在无关回放里多出一段。</summary>
         internal static void ClearSabotage()
@@ -43,14 +65,12 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            _sabotageKey = 0;
-            _sabotagePid = 0;
+            _sabotage.Clear();
         }
 
         internal static void Clear()
         {
-            _sabotageKey = 0;
-            _sabotagePid = 0;
+            _sabotage.Clear();
             _victimKey = 0;
             _victimPid = 0;
             _blackKey = 0;
@@ -61,7 +81,7 @@ namespace ClueDetail.Features.Host.DTTrap
             UsedKeys.Clear();
         }
 
-        /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带。</summary>
+        /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带（每次安装各记一段）。</summary>
         internal static void OnArmed(ServerGamePlayer black)
         {
             if (!ReplayEnabled() || !IsRealClient(black))
@@ -70,10 +90,10 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             int key = NextKey(0);
-            _sabotageKey = key;
-            _sabotagePid = black.PublicInfo.PlayerId;
+            _sabotage.Add(new SabotageTape(black.PublicInfo.PlayerId, key));
             SendRecord(black, key);
-            global::ClueDetail.Core.Log.Info($"DT陷阱回放：已请黑 #{_sabotagePid} 录制破坏磁带 key={key}。");
+            global::ClueDetail.Core.Log.Info(
+                $"DT陷阱回放：已请黑 #{black.PublicInfo.PlayerId} 录制破坏磁带 key={key}（累计 {_sabotage.Count} 段）。");
         }
 
         /// <summary>死亡触发：给死者录死亡现场，给黑录同时刻镜头；并清掉黑的旧 RecordTime。</summary>
@@ -88,7 +108,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            int baseKey = NextKey(_sabotageKey);
+            int baseKey = NextKey(LastSabotageKey);
 
             if (DTTrapFeature.ReplayVictimTapeValue && IsRealClient(victim))
             {
@@ -109,7 +129,7 @@ namespace ClueDetail.Features.Host.DTTrap
             }
         }
 
-        /// <summary>调查阶段：向对应客户端索取这三段磁带。</summary>
+        /// <summary>调查阶段：向对应客户端索取全部破坏磁带 + 死亡现场 + 同时刻黑镜头。</summary>
         internal static void RequestTapes()
         {
             if (_requested || !ReplayEnabled())
@@ -118,9 +138,20 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             _requested = true;
+            var sab = new List<string>();
+            for (int i = 0; i < _sabotage.Count; i++)
+            {
+                sab.Add($"#{_sabotage[i].Pid}/{_sabotage[i].Key}");
+            }
+
             global::ClueDetail.Core.Log.Info(
-                $"DT陷阱回放：侦探阶段请求磁带 sabotage=#{_sabotagePid}/{_sabotageKey}，victim=#{_victimPid}/{_victimKey}，black=#{_blackPid}/{_blackKey}。");
-            SendRequest(_sabotagePid, _sabotageKey, "破坏");
+                $"DT陷阱回放：侦探阶段请求磁带 sabotage=[{string.Join(", ", sab)}]（共 {_sabotage.Count} 段），" +
+                $"victim=#{_victimPid}/{_victimKey}，black=#{_blackPid}/{_blackKey}。");
+            for (int i = 0; i < _sabotage.Count; i++)
+            {
+                SendRequest(_sabotage[i].Pid, _sabotage[i].Key, "破坏");
+            }
+
             SendRequest(_victimPid, _victimKey, "死亡现场");
             SendRequest(_blackPid, _blackKey, "黑镜头");
         }
