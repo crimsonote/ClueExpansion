@@ -17,8 +17,11 @@
 7. **藏尸**：任何 `Device.AddHiddenCorpse`（原版 DT、`Warp.StoreCorpse`、拖拽、模组）都会让对应破坏立即失效；
    DT 触发时再查一次。已写下的破坏线索保留。
 8. **出刀次数**：每次实际死亡 `RemainKill -= 1`；扣到 0 立即失效所有已武装陷阱，且不能继续武装。
-   ⚠️ 2026-12-16：触发后到延迟死亡之间黑若已经自己出刀/用 DT（原版 `UseWeapon`/`UseDeadlyTrick` 命中即 `ConsumeKillAndRearm`），
-   延迟到点的 `OnTrapKilled` 发现 `RemainKill` 已低于触发时记录值就**跳过陷阱这一刀**（不重复扣），仍做 `SyncPins` / 刀数归零的 `InvalidateAllArmed`。
+   ⚠️ 2026-12-16：触发后到延迟死亡之间，若**本次陷阱的受害者本人**已被黑的一次成功出招命中并扣过刀，延迟到点的
+   `OnTrapKilled` 就**跳过陷阱这一刀**，仍做 `SyncPins` / 刀数归零的 `InvalidateAllArmed`。
+   命中标记只在原版 `UseWeapon`（真出刀）与 `UseDeadlyTrick`（对活人成功施放）成功扣刀后按目标受害者记
+   （`Death.NoteHit`）；假武器命中不经过这两个入口，不计入。判定只看“这个人是否在本次延迟窗口里被黑的成功出招命中过”，
+   **不看全局 `RemainKill` 变化**；黑在窗口里杀别人不影响本受害者这一刀（两者各扣一次）。
 9. **黑交互**：`BlackMode` 三档，见 §4。三种都不会让黑死亡。
 
 ## 1. 三处设施
@@ -64,14 +67,18 @@
   阻止传送；其他情况放行原版。死亡在操作端，约 2.5 秒后 `DeathWarp = WarpScience` + `OnDead`。
 - 延迟死亡执行前会再次确认：仍在 Survive、目标存活、目标不是黑。
 - **延迟窗口内的黑出刀边界**（2026-12-16）：
-  - 黑在窗口内出刀：原版 `Player.OnDamaged` 的武器分支是 `PushAfter(400, → OnDead)`（0.2.3 `Player.cs:924-938`），
-    且 `UseWeapon` 在命中当场就 `ConsumeKillAndRearm`（`Player.cs:1311-1313`）。
+  - 原版 `UseWeapon` 命中当场扣刀（0.2.3 `Player.cs:1311-1313`）；其 400ms 刀杀延迟排在
+    `Player.OnDamaged` 的武器分支 `PushAfter(400, → OnDead)`（`Player.cs:924-938`）。
+  - 命中标记只在 `UseWeapon` 成功路径（`RemainKill` 降低）与 `UseDeadlyTrick` 对活人成功施放后记到目标受害者
+    （`Death.NoteHit`）；假武器走 `UseItem → AttackPlayer → OnDamaged`，不参与判定。
   - 刀杀 400ms 先于陷阱到点 → 白死于刀杀（刀伤、正常刀杀剪影/录像）；陷阱延迟回调因 `!victim.IsAlive` 直接返回，
     不登记剪影、不发陷阱录像、不扣陷阱刀。
-  - 陷阱剩余 ≤400ms 时黑出刀：`DTTrapFeature.OnDamagedHook` 的 Prefix 拦掉这次 `OnDamaged`（让陷阱先到点），
-    避免陷阱死后刀杀的 400ms 回调再改黑 `RecordTime` / 再发一个 `S_RECORD_REPLAY`（撞 key / 多一段）。
-    白仍由陷阱杀死；出刀那刀照原版 `UseWeapon` 已扣，`OnTrapKilled` 跳过陷阱这一刀。
-  - `Death.PendingUntil`（受害者 → 到点时刻）在 `OnStartSurvive` 由 `Death.Reset()` 清空。
+  - 陷阱到期前 400ms 内黑真刀命中：`DTTrapFeature.OnDamagedHook` 只对“attacker 是黑 + `weapon.Type == EItemType.Weapon`”
+    在 `unchecked(untilTick - Environment.TickCount) <= 400` 时拦掉这次 `OnDamaged`（让陷阱先到点），避免陷阱死后
+    刀杀的 400ms 回调再改黑 `RecordTime` / 再发一个 `S_RECORD_REPLAY`。白仍由陷阱杀死；出刀那刀照原版已扣
+    （标记已记），`OnTrapKilled` 跳过陷阱这一刀。
+  - `Death.PendingUntil` 是“受害者 → JobTimer 实际到期 tick（毫秒）”，用 `room.PushAfter` 返回的 `JobElem.execTick`
+    登记；`Death.Reset()` 在 `OnStartSurvive` / `OnDisabled` 清空。
 
 ## 4. 黑交互 `BlackMode`
 
@@ -201,11 +208,15 @@
 - **多次安装各录一段破坏磁带**（2026-12-16 修复）：`OnArmed` 每次追加 `(黑 pid, key)` 到列表，`RequestTapes` 逐段发 `S_REQUEST_TAPE`。
   此前是单槽 `_sabotageKey`，后一次武装覆盖前一次，调查阶段只索取最后一次 → 回放里只剩最后一次安装。
   破坏磁带逐条单独发（不合并 `RecordTimes`，避免原版 `trim = list.Count >= 2` 的裁剪分支）。
+  `SabotageTape` 带 `TrapKind`；`ClearSabotage(kind)` 失效/解除时只清该陷阱种类自己的破坏磁带，不误删其它同时武装的陷阱。
+- **死亡磁带按次保存**（2026-12-16）：`DeathTape` 列表每次陷阱致死追加一份 `(死者 pid/key, 黑 pid/key)`，
+  `RequestTapes` 遍历请求全部死亡现场 + 黑镜头；`OnServerTape` 按 `pkt.RecordTime` 找对应的死亡记录改写首帧
+  （`DTTrapReplay.IsVictimTape`）。同局两次陷阱致死不再只留最后一次。
 - 死者磁带的 `S_TAPE` 出站前由服务端原生改写：首帧剪影固定给黑——黑本来在磁带里就复用他的 Spawn（原版黑影），黑不在磁带里就注入 `IsGhost=true` + `State=Hide`（柜子隐藏态）的替身并用 `RespawnShot` 瞬移出画面；同时用 `AreaShot.CameraTargetId` 把镜头锁到受害者。受害者本人补一个普通 `SpawnShot` 正常出场。
 - 只有原生改写失败时才把 `S_TAPE.TapeCount` 写成魔数 `ReplaySentinel.TapeMarker`；客户端 `ClueTrapReplay`（默认关）作为兜底，只对这条磁带撤销黑影。
 - **HideAndSeek 兼容**：通过反射读取 HS `ReplayFeature.Armed`（`!ModeRuntime.Bypass && PlayOnEnd && IsLoaded("EndReplay")`）判断回放是否真的激活；HS 已加载但 HS_Mode 关闭时 `Armed=false`，本模块正常录制。`Auto` 在 HS 回放激活时完全跳过磁带创建与索取，不改 HS 一行。HS 回放仍会通过它自己的 `KillHook`/`BroadcastHook` 记录陷阱死亡与 DT 帧，但不包含“破坏小熊”镜头。
-- **磁带 key 生命周期**：`OnStartSurvive` 清空；`OnLeaveSurvive` / `CleanupAll` 不清，key 必须活到侦探阶段 `RequestTapes`；`OnDisabled` 清空。发完请求也不清 `_victimKey`，因为 `OnServerTape` 改写死者磁带首帧还要用它。
-- **藏尸与回放**：`_deathSeen` 在陷阱死亡时置位；之后藏尸/黑解除触发的 `ClearSabotage` 不会丢弃已录的破坏磁带。未发生死亡时才丢弃。
+- **磁带 key 生命周期**：`OnStartSurvive` 清空；`OnLeaveSurvive` / `CleanupAll` 不清，key 必须活到侦探阶段 `RequestTapes`；`OnDisabled` 清空（含 `Death.Reset()`）。发完请求也不清死亡磁带列表，因为 `OnServerTape` 改写死者磁带首帧还要用它。
+- **藏尸与回放**：`_deathSeen` 在陷阱触发（`NoteTriggered`）时置位；之后藏尸/黑解除触发的 `ClearSabotage` 不会丢弃已录的破坏磁带。未发生死亡时才丢弃。
 - **ForceVanilla**：HS 回放激活时会让步并告警一次，避免两套同时分配 key、发 `S_RECORD_REPLAY`/`S_REQUEST_TAPE`、抢 `S_TAPE` 播放。
 - **原生无遮罩**：原版 `BeginTape` 无条件给第一条 Spawn 上黑影。服务端把首帧换成黑，受害者作为普通 Spawn 出场；镜头通过 `AreaShot.CameraTargetId` 锁到受害者，因此观看者不需要客户端补丁。黑本来在磁带里时，首帧黑影就是黑的原版表现；黑不在磁带里时，替身被 `IsGhost=true` + `State=Hide` 隐藏并瞬移出画面。`ClueTrapReplay`（默认关）只在服务端改写失败时兜底。
 
@@ -232,5 +243,7 @@
   位置复用原版尸体档案口径（`Corpse.SendScanInfo` 的 `RoomId = GetArea(DeviceInfo.Pos)`，
   0.2.3 :319）。手动报告行不变。
 - 新一局进入 `Survive` 时清空死因缓存和待定机关提示；死因不再读取 `DeathPond*` / `DeathOccultStageId` / `DeathWarp` 这些藏尸字段。
+- `DeathCauseHook` 的 Prefix 对 `!IsAlive` 直接返回：已死的玩家被后到的重复 `OnDead`（例如陷阱先死、后到的刀杀
+  400ms 回调）调用时，不再覆盖已记录的陷阱死因。
 - `NoteDeath` 会记录一条诊断日志：`pid / type / cause / 是否机关提示`。
 - 扫描记录来自 `DeviceManager.Scan` 的 Postfix；换局清空。

@@ -1311,7 +1311,7 @@ namespace ClueDetail.Features.Host.DTTrap
             TrapStates.LastArmAt = NowInt;
 
             ClueWriter.RecordSabotage(state.Kind);
-            DTTrapReplay.OnArmed(player ?? FindBlackPlayer());
+            DTTrapReplay.OnArmed(player ?? FindBlackPlayer(), state.Kind);
 
             if (state.Kind == TrapKind.Warp)
             {
@@ -1467,8 +1467,7 @@ namespace ClueDetail.Features.Host.DTTrap
             // 触发瞬间只记“已有死亡”（保护破坏磁带不被 ClearSabotage 丢掉）；
             // 真正致死的剪影登记、录像请求（PrepareDeath）延后到延迟回调里确认 victim 还活着之后。
             DTTrapReplay.NoteTriggered();
-            int beforeKill = black.RemainKill;
-            Death.Trigger(kind, victim, device, warp, black, beforeKill);
+            Death.Trigger(kind, victim, device, warp, black);
             return TriggerResult.Death;
         }
 
@@ -1539,7 +1538,7 @@ namespace ClueDetail.Features.Host.DTTrap
 
             if (wasArmed)
             {
-                DTTrapReplay.ClearSabotage();
+                DTTrapReplay.ClearSabotage(kind);
             }
 
             SyncVisibility();
@@ -1613,15 +1612,17 @@ namespace ClueDetail.Features.Host.DTTrap
             return false;
         }
 
-        internal static void OnTrapKilled(TrapKind kind, int beforeRemainKill)
+        internal static void OnTrapKilled(TrapKind kind, ServerGamePlayer victim)
         {
             var black = FindBlackPlayer();
             int before = black != null ? black.RemainKill : -1;
 
-            // 触发后到真正致死之间（延迟动画期），黑可能已经自己出刀/用 DT 扣过一刀
-            // （UseWeapon / UseDeadlyTrick 命中即 ConsumeKillAndRearm）。
-            // 这时陷阱这一刀不能再扣，否则同一轮会被扣两次；判定时间仍在原来的 OnTrapKilled 处。
-            bool alreadyConsumed = black != null && beforeRemainKill >= 0 && before < beforeRemainKill;
+            // 判定只问一句：这次陷阱杀的人，是否在本次延迟窗口里已经被黑的成功出招命中过。
+            // 命中标记只在 UseWeapon / UseDeadlyTrick 成功扣刀后、按目标受害者记（Death.NoteHit），
+            // 假武器命中不经过这两个入口；黑杀别人不记到他头上。
+            // 有标记 = 出刀/DT 那一刀已当场扣过 → 陷阱不再扣（避免双扣）；
+            // 无标记 = 照旧扣陷阱这一刀。不看全局 RemainKill 变化。
+            bool alreadyConsumed = Death.ConsumeKnifeHit(victim);
 
             // 用原版自己的消耗入口：除了 RemainKill--，还会正确处理 CanAttack / 武器冷却。
             // 不能只改 RemainKill：5 人局初始 1 刀时，部分路径会留下“刀数 1、仍可出刀”的不一致。
@@ -1633,7 +1634,7 @@ namespace ClueDetail.Features.Host.DTTrap
             int after = black != null ? black.RemainKill : -1;
             global::ClueDetail.Core.Log.Info(
                 (alreadyConsumed
-                    ? $"DT陷阱：跳过消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}（动画期间黑已扣过刀，补回多扣）。"
+                    ? $"DT陷阱：跳过消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}（本次陷阱受害者已被黑成功出招命中，那一刀已扣）。"
                     : $"DT陷阱：消耗出刀 kind={KindName(kind)} black=#{(black != null ? black.PublicInfo.PlayerId : 0)} {before}->{after}。"));
 
             SyncPins();

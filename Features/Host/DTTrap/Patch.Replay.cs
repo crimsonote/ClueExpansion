@@ -56,7 +56,7 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 if (!FeatureLoader.Enabled<DTTrapFeature>()) return;
                 if (!(packet is S_TAPE tape)) return;
-                if (DTTrapReplay.VictimKey == 0 || tape.RecordTime != DTTrapReplay.VictimKey) return;
+                if (!DTTrapReplay.IsVictimTape(tape.RecordTime)) return;
 
                 try
                 {

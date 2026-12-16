@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Protocol;
 using ServerDeadlyTrickStage = Server.Game.DeadlyTrickStage;
 using ServerDevice = Server.Game.Device;
@@ -19,8 +20,40 @@ namespace ClueDetail.Features.Host.DTTrap
         private const int WarpLockMs = 2517;
         private const int WarpDeathMs = 2517;
 
-        /// <summary>延迟死亡还没到点的受害者：playerId → 到点时刻（realtime 秒）。</summary>
-        private static readonly Dictionary<int, float> PendingUntil = new Dictionary<int, float>();
+        /// <summary>延迟死亡还没到点的受害者：playerId → JobTimer 实际到期 tick（Environment.TickCount 毫秒）。</summary>
+        private static readonly Dictionary<int, int> PendingUntil = new Dictionary<int, int>();
+
+        /// <summary>本次延迟窗口内已被黑的一次成功出招（真出刀/原版 DT，当场扣过刀）命中的受害者。</summary>
+        private static readonly HashSet<int> KnifeHitPending = new HashSet<int>();
+
+        /// <summary>黑成功出招并扣刀后（<c>UseWeapon</c> / <c>UseDeadlyTrick</c> 的成功路径）：只在该受害者正处于陷阱延迟窗口时记一笔。</summary>
+        internal static void NoteHit(int victimId)
+        {
+            if (PendingUntil.ContainsKey(victimId))
+            {
+                KnifeHitPending.Add(victimId);
+            }
+        }
+
+        /// <summary>取走本次受害者的命中标记（同时清掉）；没有标记表示这一刀没被黑出刀命中过。</summary>
+        internal static bool ConsumeKnifeHit(ServerGamePlayer victim)
+        {
+            if (victim == null || victim.PublicInfo == null)
+            {
+                return false;
+            }
+
+            return KnifeHitPending.Remove(victim.PublicInfo.PlayerId);
+        }
+
+        /// <summary>受害者没有死在这次陷阱上（刀杀先到/切阶段/功能关闭）：丢掉未消费的命中标记。</summary>
+        internal static void DiscardHit(ServerGamePlayer victim)
+        {
+            if (victim != null && victim.PublicInfo != null)
+            {
+                KnifeHitPending.Remove(victim.PublicInfo.PlayerId);
+            }
+        }
 
         /// <summary>陷阱延迟窗口末尾（剩余≤400ms）黑出刀时，让陷阱先到点。</summary>
         /// <remarks>
@@ -28,7 +61,8 @@ namespace ClueDetail.Features.Host.DTTrap
         /// 若陷阱会在 400ms 内到点，刀杀的 400ms 回调会在陷阱 <c>OnDead</c> 之后才执行：
         /// 其中的 <c>attacker.RecordTime = SurviveTime</c> 与 <c>S_RECORD_REPLAY</c> 仍会跑，
         /// 把陷阱死亡刚锁好的录像状态改坏/多发一盘。这里让这次 <c>OnDamaged</c> 不排队，
-        /// 白仍由陷阱到点杀死；黑的出刀已由 <c>UseWeapon</c> 扣掉，<c>OnTrapKilled</c> 会跳过陷阱这一刀。
+        /// 白仍由陷阱到点杀死；黑的出刀已由 <c>UseWeapon</c> 扣掉并记了命中标记，<c>OnTrapKilled</c> 会跳过陷阱这一刀。
+        /// 到期时刻用 PushAfter 返回的 JobElem.execTick（毫秒），不用整秒的 Logic.Now。
         /// </remarks>
         internal static bool ShouldLetKnifePreempt(ServerGamePlayer victim)
         {
@@ -37,13 +71,14 @@ namespace ClueDetail.Features.Host.DTTrap
                 return false;
             }
 
-            float until;
+            int until;
             if (!PendingUntil.TryGetValue(victim.PublicInfo.PlayerId, out until))
             {
                 return false;
             }
 
-            return Logic.Now + 0.4f >= until;
+            // 含等号：同一 tick 时 JobTimer 的堆会让后推入的刀杀回调先执行，陷阱要优先。
+            return unchecked(until - Environment.TickCount) <= 400;
         }
 
         private static int DelayMsOf(TrapKind kind)
@@ -71,11 +106,12 @@ namespace ClueDetail.Features.Host.DTTrap
         internal static void Reset()
         {
             PendingUntil.Clear();
+            KnifeHitPending.Clear();
+            global::ClueDetail.Features.Host.TrapSilhouette.TrapSilhouetteFeature.Reset();
         }
 
         internal static void Trigger(
-            TrapKind kind, ServerGamePlayer victim, ServerDevice device, ServerWarp warp, ServerGamePlayer killer,
-            int beforeKill)
+            TrapKind kind, ServerGamePlayer victim, ServerDevice device, ServerWarp warp, ServerGamePlayer killer)
         {
             if (victim == null || victim.PublicInfo == null || !victim.IsAlive)
             {
@@ -90,31 +126,33 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            PendingUntil[victim.PublicInfo.PlayerId] = Logic.Now + DelayMsOf(kind) / 1000f;
+            int pid = victim.PublicInfo.PlayerId;
+            PendingUntil[pid] = Environment.TickCount + DelayMsOf(kind);
+            KnifeHitPending.Remove(pid);
 
             switch (kind)
             {
                 case TrapKind.Pond:
-                    TriggerPond(victim, device as ServerDeadlyTrickStage, killer, beforeKill);
+                    TriggerPond(victim, device as ServerDeadlyTrickStage, killer);
                     break;
                 case TrapKind.Occult:
-                    TriggerOccult(victim, device as ServerDeadlyTrickStage, killer, beforeKill);
+                    TriggerOccult(victim, device as ServerDeadlyTrickStage, killer);
                     break;
                 default:
-                    TriggerWarp(victim, warp, killer, beforeKill);
+                    TriggerWarp(victim, warp, killer);
                     break;
             }
         }
 
         private static void TriggerPond(
-            ServerGamePlayer victim, ServerDeadlyTrickStage stage, ServerGamePlayer killer, int beforeKill)
+            ServerGamePlayer victim, ServerDeadlyTrickStage stage, ServerGamePlayer killer)
         {
             if (stage == null)
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：水池 stage 不存在，取消 DS 表现但仍按普通死亡处理。");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Pond, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Pond, victim);
                 return;
             }
 
@@ -129,14 +167,21 @@ namespace ClueDetail.Features.Host.DTTrap
             var room = ServerGameRoom.Instance;
             if (room == null)
             {
+                ClearPending(victim);
                 return;
             }
 
-            room.PushAfter(PondDeathMs, delegate
+            var pondJob = room.PushAfter(PondDeathMs, delegate
             {
                 ClearPending(victim);
+                if (!global::ClueDetail.Core.FeatureLoader.Enabled<DTTrapFeature>())
+                {
+                    DiscardHit(victim);
+                    return;
+                }
                 if (room.State != EGameState.Survive || !victim.IsAlive || victim.Color == EPlayerColor.Black)
                 {
+                    DiscardHit(victim);
                     return;
                 }
 
@@ -152,19 +197,23 @@ namespace ClueDetail.Features.Host.DTTrap
                 victim.DeathPondSplashBit = 1 << (int)edge.Edge;
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "溺水");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Pond, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Pond, victim);
             });
+            if (pondJob != null)
+            {
+                PendingUntil[victim.PublicInfo.PlayerId] = pondJob.execTick;
+            }
         }
 
         private static void TriggerOccult(
-            ServerGamePlayer victim, ServerDeadlyTrickStage stage, ServerGamePlayer killer, int beforeKill)
+            ServerGamePlayer victim, ServerDeadlyTrickStage stage, ServerGamePlayer killer)
         {
             if (stage == null)
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：法阵 stage 不存在，取消 DS 表现但仍按普通死亡处理。");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Occult, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Occult, victim);
                 return;
             }
 
@@ -176,14 +225,21 @@ namespace ClueDetail.Features.Host.DTTrap
             var room = ServerGameRoom.Instance;
             if (room == null)
             {
+                ClearPending(victim);
                 return;
             }
 
-            room.PushAfter(OccultDeathMs, delegate
+            var occultJob = room.PushAfter(OccultDeathMs, delegate
             {
                 ClearPending(victim);
+                if (!global::ClueDetail.Core.FeatureLoader.Enabled<DTTrapFeature>())
+                {
+                    DiscardHit(victim);
+                    return;
+                }
                 if (room.State != EGameState.Survive || !victim.IsAlive || victim.Color == EPlayerColor.Black)
                 {
+                    DiscardHit(victim);
                     return;
                 }
 
@@ -195,20 +251,24 @@ namespace ClueDetail.Features.Host.DTTrap
                 victim.DeathOccultStageId = stage.ID;
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "魔法");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Occult, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Occult, victim);
                 MissionBridge.ArmSummonCandles();
             });
+            if (occultJob != null)
+            {
+                PendingUntil[victim.PublicInfo.PlayerId] = occultJob.execTick;
+            }
         }
 
         private static void TriggerWarp(
-            ServerGamePlayer victim, ServerWarp warp, ServerGamePlayer killer, int beforeKill)
+            ServerGamePlayer victim, ServerWarp warp, ServerGamePlayer killer)
         {
             if (warp == null)
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：黑洞设备不存在，取消 DS 表现但仍按普通死亡处理。");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Warp, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Warp, victim);
                 return;
             }
 
@@ -221,14 +281,21 @@ namespace ClueDetail.Features.Host.DTTrap
             var room = ServerGameRoom.Instance;
             if (room == null)
             {
+                ClearPending(victim);
                 return;
             }
 
-            room.PushAfter(WarpDeathMs, delegate
+            var warpJob = room.PushAfter(WarpDeathMs, delegate
             {
                 ClearPending(victim);
+                if (!global::ClueDetail.Core.FeatureLoader.Enabled<DTTrapFeature>())
+                {
+                    DiscardHit(victim);
+                    return;
+                }
                 if (room.State != EGameState.Survive || !victim.IsAlive || victim.Color == EPlayerColor.Black)
                 {
+                    DiscardHit(victim);
                     return;
                 }
 
@@ -240,8 +307,12 @@ namespace ClueDetail.Features.Host.DTTrap
                 victim.DeathWarp = hide;
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "黑洞");
                 victim.OnDead(killer, EDeathType.Murder);
-                Logic.OnTrapKilled(TrapKind.Warp, beforeKill);
+                Logic.OnTrapKilled(TrapKind.Warp, victim);
             });
+            if (warpJob != null)
+            {
+                PendingUntil[victim.PublicInfo.PlayerId] = warpJob.execTick;
+            }
         }
 
         private static void LockAndDrop(ServerGamePlayer victim, int lockMs)

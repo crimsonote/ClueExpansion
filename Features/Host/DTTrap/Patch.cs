@@ -7,6 +7,7 @@ using ServerDeviceManager = Server.Game.DeviceManager;
 using ServerFishing = Server.Game.Fishing;
 using ServerGamePlayer = Server.Game.Player;
 using ServerGameRoom = Server.Game.GameRoom;
+using ServerItemData = Data.ItemData;
 using ServerOccult = Server.Game.Occult;
 using ServerWarp = Server.Game.Warp;
 
@@ -16,27 +17,101 @@ namespace ClueDetail.Features.Host.DTTrap
     internal partial class DTTrapFeature
     {
         /// <summary>
-        /// 陷阱延迟窗口末尾（剩余≤400ms）黑出刀命中：跳过这次 <c>OnDamaged</c> 的 400ms 刀杀延迟。
+        /// 只对“真黑 + 真武器”的 <c>OnDamaged</c>：窗口末尾（剩余≤400ms）时跳过这次 400ms 刀杀延迟，让陷阱先到点。
         /// </summary>
         /// <remarks>
         /// 否则陷阱先到点杀死白后，刀杀的 400ms 回调仍会执行 <c>attacker.RecordTime = SurviveTime</c>
         /// 并再发一个 <c>S_RECORD_REPLAY</c>，把陷阱死亡刚锁好的录像状态改坏/撞 key。
-        /// 白仍由陷阱到点杀死；黑的出刀由 <c>UseWeapon</c> 扣掉，<c>OnTrapKilled</c> 会跳过陷阱这一刀。
+        /// 这里不记命中标记：标记只在 <c>UseWeapon</c> / <c>UseDeadlyTrick</c> 的成功扣刀路径记（见下面两个 hook），
+        /// 所以假武器（走 UseItem → AttackPlayer → OnDamaged）和其它攻击者不会参与陷阱扣刀判定。
         /// </remarks>
         [HarmonyPatch(typeof(ServerGamePlayer), nameof(ServerGamePlayer.OnDamaged))]
         internal static class OnDamagedHook
         {
             [HarmonyPrefix]
-            private static bool Prefix(ServerGamePlayer __instance)
+            private static bool Prefix(ServerGamePlayer __instance, ServerGamePlayer attacker, ServerItemData weapon)
             {
                 if (!FeatureLoader.Enabled<DTTrapFeature>()) return true;
                 try
                 {
+                    if (weapon == null || weapon.Type != EItemType.Weapon) return true;
+                    if (attacker == null || attacker.PublicInfo == null) return true;
+                    if (attacker != Logic.FindBlackPlayer()) return true;
                     return !Death.ShouldLetKnifePreempt(__instance);
                 }
                 catch
                 {
                     return true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 真出刀的成功路径：<c>UseWeapon</c> 命中并走到 <c>ConsumeKillAndRearm</c>（RemainKill 降低）后，
+        /// 若目标是陷阱延迟窗口里的受害者，就记一笔“已被黑成功出招命中”。
+        /// </summary>
+        /// <remarks>
+        /// <c>UseWeapon</c> 自带 <c>CanAttack &amp;&amp; Weapon != null</c> 与全部目标校验（0.2.3 Player.cs:1261-1313），
+        /// 天然只含真武器出刀；假武器命中不经过这里（UseItem → AttackPlayer → OnDamaged）。
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerGamePlayer), nameof(ServerGamePlayer.UseWeapon), new[] { typeof(int) })]
+        internal static class UseWeaponHook
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ServerGamePlayer __instance, out int __state)
+            {
+                __state = __instance != null ? __instance.RemainKill : -1;
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(ServerGamePlayer __instance, int targetId, int __state)
+            {
+                if (!FeatureLoader.Enabled<DTTrapFeature>()) return;
+                try
+                {
+                    if (__instance == null || __instance.PublicInfo == null) return;
+                    if (__state < 0 || __instance.RemainKill >= __state) return;
+                    if (__instance != Logic.FindBlackPlayer()) return;
+                    Death.NoteHit(targetId);
+                }
+                catch
+                {
+                    // 记录失败不影响出刀原流程。
+                }
+            }
+        }
+
+        /// <summary>
+        /// 原版 DT 对活人的成功路径：<c>UseDeadlyTrick</c> 成功扣刀后，若目标是陷阱延迟窗口里的受害者，同样记一笔。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.3 Player.cs:1316-1427：活人分支只在 <c>Color == Black &amp;&amp; CanAttack &amp;&amp; Weapon != null</c> 且全部校验通过后
+        /// 才 <c>ConsumeKillAndRearm()</c>；这里用 RemainKill 是否降低来确认“真的成功施放并扣了刀”，
+        /// 对尸体 DT（UseCorpseDeadlyTrick）或非法施放不会误记。
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerGamePlayer), nameof(ServerGamePlayer.UseDeadlyTrick))]
+        internal static class UseDeadlyTrickHook
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ServerGamePlayer __instance, out int __state)
+            {
+                __state = __instance != null ? __instance.RemainKill : -1;
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(ServerGamePlayer __instance, C_DEADLY_TRICK pkt, int __state)
+            {
+                if (!FeatureLoader.Enabled<DTTrapFeature>()) return;
+                try
+                {
+                    if (__instance == null || __instance.PublicInfo == null || pkt == null) return;
+                    if (__state < 0 || __instance.RemainKill >= __state) return;
+                    if (__instance != Logic.FindBlackPlayer()) return;
+                    Death.NoteHit(pkt.TargetId);
+                }
+                catch
+                {
+                    // 记录失败不影响 DT 原流程。
                 }
             }
         }

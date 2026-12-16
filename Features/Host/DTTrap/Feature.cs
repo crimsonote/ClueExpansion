@@ -215,6 +215,7 @@ namespace ClueDetail.Features.Host.DTTrap
         {
             Logic.CleanupAll();
             DTTrapReplay.Clear();
+            Death.Reset();
             TrapStates.ResetAll();
             global::ClueDetail.Core.Log.Info("DT陷阱：功能已热关闭。");
         }

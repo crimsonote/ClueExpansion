@@ -217,6 +217,9 @@ namespace ClueDetail.Features.Host.GameChat
             private static void Prefix(ServerGamePlayer __instance, EDeathType type)
             {
                 if (!FeatureLoader.Enabled<GameChatFeature>()) return;
+                // 已经死过的玩家又被调用 OnDead（例如陷阱先死、后到的刀杀 400ms 回调）：
+                // 不再重写死亡信息，避免把已记录的陷阱死因覆盖成“刀伤”。
+                if (__instance == null || !__instance.IsAlive) return;
 
                 try
                 {

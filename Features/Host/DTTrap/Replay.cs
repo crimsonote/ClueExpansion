@@ -31,19 +31,31 @@ namespace ClueDetail.Features.Host.DTTrap
         {
             public int Pid;
             public int Key;
+            public TrapKind Kind;
 
-            public SabotageTape(int pid, int key)
+            public SabotageTape(int pid, int key, TrapKind kind)
             {
                 Pid = pid;
                 Key = key;
+                Kind = kind;
             }
         }
 
+        /// <summary>一次陷阱致死对应的磁带：死者死亡现场 key、同时刻黑镜头 key。</summary>
+        /// <remarks>
+        /// 必须是按次的列表：同局两次陷阱致死时，单槽的死亡/黑镜头 key 会被后一次覆盖，
+        /// 调查阶段只索取最后一次，前一次的死亡磁带永远不回放。
+        /// </remarks>
+        private struct DeathTape
+        {
+            public int VictimPid;
+            public int VictimKey;
+            public int BlackPid;
+            public int BlackKey;
+        }
+
         private static readonly List<SabotageTape> _sabotage = new List<SabotageTape>();
-        private static int _victimKey;
-        private static int _victimPid;
-        private static int _blackKey;
-        private static int _blackPid;
+        private static readonly List<DeathTape> _deaths = new List<DeathTape>();
         private static bool _requested;
         private static bool _setterWarned;
         private static readonly HashSet<int> UsedKeys = new HashSet<int>();
@@ -52,11 +64,23 @@ namespace ClueDetail.Features.Host.DTTrap
 
         private static int LastSabotageKey
         {
-            get { return _sabotage.Count > 0 ? _sabotage[_sabotage.Count - 1].Key : 0; }
+            get
+            {
+                int max = 0;
+                for (int i = 0; i < _sabotage.Count; i++)
+                {
+                    if (_sabotage[i].Key > max)
+                    {
+                        max = _sabotage[i].Key;
+                    }
+                }
+
+                return max;
+            }
         }
 
         /// <summary>破坏被解除/失效且没有死亡：丢弃破坏磁带，避免在无关回放里多出一段。</summary>
-        internal static void ClearSabotage()
+        internal static void ClearSabotage(TrapKind kind)
         {
             // 已经发生过陷阱死亡时，破坏磁带与死亡回放是同一批素材，不能因为
             // 藏尸/黑解除而丢掉。新一局由 Clear() 重置 _deathSeen。
@@ -65,16 +89,14 @@ namespace ClueDetail.Features.Host.DTTrap
                 return;
             }
 
-            _sabotage.Clear();
+            // 只清这个陷阱种类自己的破坏磁带，别把同时武装的其它陷阱还没回放的素材一起删了。
+            _sabotage.RemoveAll(delegate(SabotageTape tape) { return tape.Kind == kind; });
         }
 
         internal static void Clear()
         {
             _sabotage.Clear();
-            _victimKey = 0;
-            _victimPid = 0;
-            _blackKey = 0;
-            _blackPid = 0;
+            _deaths.Clear();
             _requested = false;
             _deathSeen = false;
             _hsForceWarned = false;
@@ -96,7 +118,7 @@ namespace ClueDetail.Features.Host.DTTrap
         }
 
         /// <summary>武装完成：给黑录一段“黑破坏小熊”的磁带（每次安装各记一段）。</summary>
-        internal static void OnArmed(ServerGamePlayer black)
+        internal static void OnArmed(ServerGamePlayer black, TrapKind kind)
         {
             if (!ReplayEnabled() || !IsRealClient(black))
             {
@@ -104,10 +126,10 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             int key = NextKey(0);
-            _sabotage.Add(new SabotageTape(black.PublicInfo.PlayerId, key));
+            _sabotage.Add(new SabotageTape(black.PublicInfo.PlayerId, key, kind));
             SendRecord(black, key);
             global::ClueDetail.Core.Log.Info(
-                $"DT陷阱回放：已请黑 #{black.PublicInfo.PlayerId} 录制破坏磁带 key={key}（累计 {_sabotage.Count} 段）。");
+                $"DT陷阱回放：已请黑 #{black.PublicInfo.PlayerId} 录制破坏磁带 key={key} kind={kind}（累计 {_sabotage.Count} 段）。");
         }
 
         /// <summary>死亡触发：给死者录死亡现场，给黑录同时刻镜头；并清掉黑的旧 RecordTime。</summary>
@@ -123,23 +145,31 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             int baseKey = NextKey(LastSabotageKey);
+            var entry = new DeathTape
+            {
+                VictimPid = victim != null && victim.PublicInfo != null ? victim.PublicInfo.PlayerId : 0,
+                BlackPid = black != null && black.PublicInfo != null ? black.PublicInfo.PlayerId : 0,
+            };
 
             if (DTTrapFeature.ReplayVictimTapeValue && IsRealClient(victim))
             {
-                _victimKey = NextKey(baseKey);
-                _victimPid = victim.PublicInfo.PlayerId;
-                SendRecord(victim, _victimKey);
+                entry.VictimKey = NextKey(baseKey);
+                SendRecord(victim, entry.VictimKey);
                 global::ClueDetail.Core.Log.Info(
-                    $"DT陷阱回放：已请死者 #{_victimPid} 录制死亡现场 key={_victimKey}。");
+                    $"DT陷阱回放：已请死者 #{entry.VictimPid} 录制死亡现场 key={entry.VictimKey}。");
             }
 
             if (DTTrapFeature.ReplayBlackShotValue && IsRealClient(black))
             {
-                _blackKey = NextKey(_victimKey != 0 ? _victimKey : baseKey);
-                _blackPid = black.PublicInfo.PlayerId;
-                SendRecord(black, _blackKey);
+                entry.BlackKey = NextKey(entry.VictimKey != 0 ? entry.VictimKey : baseKey);
+                SendRecord(black, entry.BlackKey);
                 global::ClueDetail.Core.Log.Info(
-                    $"DT陷阱回放：已请黑 #{_blackPid} 录制同时刻镜头 key={_blackKey}。");
+                    $"DT陷阱回放：已请黑 #{entry.BlackPid} 录制同时刻镜头 key={entry.BlackKey}。");
+            }
+
+            if (entry.VictimKey != 0 || entry.BlackKey != 0)
+            {
+                _deaths.Add(entry);
             }
         }
 
@@ -158,19 +188,55 @@ namespace ClueDetail.Features.Host.DTTrap
                 sab.Add($"#{_sabotage[i].Pid}/{_sabotage[i].Key}");
             }
 
+            var deaths = new List<string>();
+            for (int i = 0; i < _deaths.Count; i++)
+            {
+                DeathTape d = _deaths[i];
+                if (d.VictimKey != 0)
+                {
+                    deaths.Add($"V#{d.VictimPid}/{d.VictimKey}");
+                }
+
+                if (d.BlackKey != 0)
+                {
+                    deaths.Add($"B#{d.BlackPid}/{d.BlackKey}");
+                }
+            }
+
             global::ClueDetail.Core.Log.Info(
                 $"DT陷阱回放：侦探阶段请求磁带 sabotage=[{string.Join(", ", sab)}]（共 {_sabotage.Count} 段），" +
-                $"victim=#{_victimPid}/{_victimKey}，black=#{_blackPid}/{_blackKey}。");
+                $"deaths=[{string.Join(", ", deaths)}]（共 {_deaths.Count} 条）。");
             for (int i = 0; i < _sabotage.Count; i++)
             {
                 SendRequest(_sabotage[i].Pid, _sabotage[i].Key, "破坏");
             }
 
-            SendRequest(_victimPid, _victimKey, "死亡现场");
-            SendRequest(_blackPid, _blackKey, "黑镜头");
+            for (int i = 0; i < _deaths.Count; i++)
+            {
+                DeathTape d = _deaths[i];
+                SendRequest(d.VictimPid, d.VictimKey, "死亡现场");
+                SendRequest(d.BlackPid, d.BlackKey, "黑镜头");
+            }
         }
 
-        internal static int VictimKey => _victimKey;
+        /// <summary>这个 RecordTime 是否是某次陷阱致死的死者磁带（用于 OnServerTape 的首帧改写）。</summary>
+        internal static bool IsVictimTape(int recordTime)
+        {
+            if (recordTime == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _deaths.Count; i++)
+            {
+                if (_deaths[i].VictimKey == recordTime)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// 死者回传的磁带：首帧剪影固定给黑，让受害者本人作为普通 Spawn 出场。
@@ -189,10 +255,30 @@ namespace ClueDetail.Features.Host.DTTrap
         /// </remarks>
         internal static bool OnServerTape(S_TAPE pkt)
         {
-            if (pkt == null || _victimKey == 0 || pkt.RecordTime != _victimKey)
+            if (pkt == null)
             {
                 return false;
             }
+
+            DeathTape death = default(DeathTape);
+            bool found = false;
+            for (int i = 0; i < _deaths.Count; i++)
+            {
+                if (_deaths[i].VictimKey != 0 && _deaths[i].VictimKey == pkt.RecordTime)
+                {
+                    death = _deaths[i];
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+
+            int victimId = death.VictimPid;
+            int blackId = death.BlackPid;
 
             if (pkt.SnapShots == null || pkt.SnapShots.Count < 2)
             {
@@ -206,13 +292,11 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             // 同一条 S_TAPE 若被重复广播，首帧已经是黑，直接跳过，避免二次改写。
-            if (first.Spawn.PlayerId == _blackPid)
+            if (first.Spawn.PlayerId == blackId)
             {
                 return true;
             }
 
-            int victimId = _victimPid;
-            int blackId = _blackPid;
             if (blackId <= 0 || blackId == victimId)
             {
                 global::ClueDetail.Core.Log.Warn(
@@ -300,7 +384,7 @@ namespace ClueDetail.Features.Host.DTTrap
             }
 
             global::ClueDetail.Core.Log.Info(
-                $"DT陷阱回放：死者磁带 key={_victimKey} 首帧黑影=#{blackId}（{(blackPresent ? "场上复用" : "注入隐藏")}），受害者 #{victimId} 正常出场。");
+                $"DT陷阱回放：死者磁带 key={pkt.RecordTime} 首帧黑影=#{blackId}（{(blackPresent ? "场上复用" : "注入隐藏")}），受害者 #{victimId} 正常出场。");
             return true;
         }
 

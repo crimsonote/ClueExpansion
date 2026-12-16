@@ -43,6 +43,12 @@ namespace ClueDetail.Features.Host.TrapSilhouette
             TrapDeaths.Clear();
         }
 
+        /// <summary>换局时清空机关致死登记，避免下局同一玩家在 ±10 秒内被普通刀杀时被误判成机关死。</summary>
+        internal static void Reset()
+        {
+            TrapDeaths.Clear();
+        }
+
         /// <summary>机关触发死亡时登记（由 DTTrap/Death.Trigger 调）。</summary>
         internal static void Remember(int playerId, int surviveTime)
         {
@@ -54,7 +60,7 @@ namespace ClueDetail.Features.Host.TrapSilhouette
             TrapDeaths[playerId] = surviveTime;
         }
 
-        /// <summary>该玩家最近一次死亡是否由机关造成（死亡时刻 ±10 分钟容差）。</summary>
+        /// <summary>该玩家最近一次死亡是否由机关造成（死亡时刻 ±10 秒容差；SurviveTime 是整数秒）。</summary>
         internal static bool IsTrapDeath(int playerId, int deadTime)
         {
             return TrapDeaths.TryGetValue(playerId, out int t)
