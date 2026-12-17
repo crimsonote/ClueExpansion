@@ -294,6 +294,14 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     （**播 Idle，没有操作动作**），真正带"操作"动作的只有 **`Casting` → `8_Interact`**（:13488-13489）；
     服务端 `StartState/EndState` 对 `Casting` **无副作用**（只有 Idle/Run 刷速度、Hide/Sit 锁技能掉物品）。
     我们的破坏点走 `C_INTERACT_SUMMON`、不经 `C_MODIFY_PLAYER` ⇒ 客户端自己不会设状态，必须服务端主动设。
+    **0.2.4 回放剪影适配（2026-12-17）**：原版 `TimelineRecorder.CreateLivingFigure` 新增工作姿势过滤 ——
+    非黑方只有 `IsRepairingFusebox(player)` 为 true 才保留 `Casting`，修电箱之外的 `Casting`
+    （含我们的破坏点）会记成 `Idle`；实时 `SetBusyState` 仍让客户端看到 `8_Interact`。
+    为此新增 `ShadowSabotageFeature.BearWorkPoseHook`（`CreateLivingFigure` Postfix）：玩家
+    `PublicInfo.State == Casting` 且 `IsOperatingBear(player)`（任一破坏点的 `Sessions` 含其 PlayerId）
+    时把 `TimelineFigure.State` 改回 `Casting`；击杀帧的 killer 仍按原版记 `Attack`。
+    破坏 / 修复都受 `BlackAction` / `WhiteAction` 开关约束：关掉动作时不会伪造剪影。
+    实现与锚点见 `docs/隐蔽破坏点.md` §7.3。
 15. ~~`/help` 广播兜底从未挂载~~ **已做（待实机）**：`HelpBroadcastGuard` 原先二级嵌套在
     `ChatCommandHook` 里 ⇒ 装载器扫不到 ⇒ `/help` 一直进公聊（2026-10-20 实测确认）。
     现已提到 `GameChatFeature` 直接嵌套；`/clue` 同步加了 `id:N` 精确搜索（**污染行对非当事人不参与匹配**，

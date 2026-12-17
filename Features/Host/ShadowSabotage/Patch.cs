@@ -861,6 +861,47 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             }
         }
 
+        /// <summary>
+        /// 操作破坏点小熊时，回放剪影仍记录为交互动作（<c>Casting</c> → <c>8_Interact</c>）。
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// 0.2.4 的 <c>TimelineRecorder.CreateLivingFigure</c>（<c>TimelineRecorder.cs:209-226</c>）
+        /// 新增工作姿势过滤：非黑方只在 <c>IsRepairingFusebox(player)</c> 为 true 时保留
+        /// <c>Casting</c>，销毁证据、特殊能力以及我们的破坏点都会被压成 <c>Idle</c>。
+        /// 实时表现（<see cref="SetBusyState"/> 改服务端 <c>Player.State=Casting</c>）没变；
+        /// 这里只补回放帧里的最终状态，让「时间 / 身份破坏」小熊的破坏与修复与电箱一致。
+        /// </para>
+        /// <para>
+        /// 为什么挂 <c>CreateLivingFigure</c> 而不是 0.2.4 新增的 private
+        /// <c>IsRepairingFusebox</c>：前者在 0.2.3 / 0.2.4 都存在且无重载，0.2.3 没有过滤
+        /// （原本就记 <c>Casting</c>），后置覆写是幂等的；老版本也不会因目标缺失而挂载失败。
+        /// 击杀帧的 <c>black</c> 参数仍按原版记 <c>Attack</c>，不改凶手剪影。
+        /// </para>
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerTimelineRecorder), "CreateLivingFigure", new[] { typeof(ServerGamePlayer), typeof(ServerGamePlayer) })]
+        internal static class BearWorkPoseHook
+        {
+            [HarmonyPostfix]
+            private static void Postfix(ServerGamePlayer player, ServerGamePlayer black, TimelineFigure __result)
+            {
+                if (!FeatureLoader.Enabled<ShadowSabotageFeature>()) return;
+
+                try
+                {
+                    if (player == null || player == black || __result == null) return;
+                    if (player.PublicInfo == null || player.PublicInfo.State != EPlayerState.Casting) return;
+                    if (!IsOperatingBear(player)) return;
+
+                    __result.State = EPlayerState.Casting;
+                }
+                catch (global::System.Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Exception(ex, "破坏点：回放工作姿势修正失败。");
+                }
+            }
+        }
+
         #if TIMELINE_REPLAY   // 时钟破坏期缓存/打乱补发：本次不启用，用独立宏隔离
         /// <summary>
         /// 时钟破坏期间的回放：先缓存、修复完成或进入调查阶段时整体打乱后补发。

@@ -868,6 +868,40 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             }
         }
 
+        /// <summary>
+        /// 该玩家此刻是否正在操作破坏点小熊（破坏或修复的读条会话仍在）。
+        /// </summary>
+        /// <remarks>
+        /// 0.2.4 的 <c>TimelineRecorder.CreateLivingFigure</c>（<c>TimelineRecorder.cs:209-226</c>）
+        /// 只在 <c>IsRepairingFusebox</c> 为 true 时保留 <c>Casting</c> 剪影，其余工作姿势被压成
+        /// <c>Idle</c>。我们的破坏点走自定义小熊设备，不是原版电箱，所以回放补丁要凭这里的会话表
+        /// 把「正在修 / 拆小熊」识别成同类工作姿势。只读，不改真值与网络状态。
+        /// </remarks>
+        internal static bool IsOperatingBear(ServerGamePlayer player)
+        {
+            if (player == null || player.PublicInfo == null)
+            {
+                return false;
+            }
+
+            int pid = player.PublicInfo.PlayerId;
+            if (pid == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < BreakerStates.All.Length; i++)
+            {
+                var state = BreakerStates.All[i];
+                if (state != null && state.Sessions.ContainsKey(pid))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>按座位号找玩家（只用于收掉动作）。</summary>
         private static ServerGamePlayer FindPlayer(int pid)
         {
