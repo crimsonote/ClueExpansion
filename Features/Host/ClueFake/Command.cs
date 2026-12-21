@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using ClueDetail.Features.Host.GameChat;
 using Protocol;
 using ServerChatDevice = Server.Game.ChatDevice;
@@ -71,7 +72,7 @@ namespace ClueDetail.Features.Host.ClueFake
             if (channel != ChatChannelMask.Secret)
             {
                 Reply(room, player, deviceId, channel,
-                    "线索伪造只能在黑方秘密终端中使用。", null);
+                    LanguageText.T(LangOf(player), "fake.secretOnly"), null);
                 return;
             }
 
@@ -112,7 +113,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 if (i > 3)
                 {
                     Reply(room, player, deviceId, ChatChannelMask.Secret,
-                        "参数过多（最多 4 个：时间 人物 房间 活动）。");
+                        LanguageText.T(LangOf(player), "fake.tooManyArgs"));
                     Prompt(room, player, deviceId, session);
                     return;
                 }
@@ -180,7 +181,8 @@ namespace ClueDetail.Features.Host.ClueFake
                 SessionTimeoutSeconds);
             if (expired != 0)
             {
-                Reply(room, player, deviceId, ChatChannelMask.Secret, "录入会话已超时，已取消。");
+                Reply(room, player, deviceId, ChatChannelMask.Secret,
+                    LanguageText.T(LangOf(player), "fake.sessionExpired"));
                 return;
             }
 
@@ -203,7 +205,8 @@ namespace ClueDetail.Features.Host.ClueFake
             if (trimmed.Equals("exit", global::System.StringComparison.OrdinalIgnoreCase))
             {
                 ClueFakeState.DropSession(player.PublicInfo.PlayerId);
-                Reply(room, player, deviceId, ChatChannelMask.Secret, "已取消录入。");
+                Reply(room, player, deviceId, ChatChannelMask.Secret,
+                    LanguageText.T(LangOf(player), "fake.cancelled"));
                 return;
             }
 
@@ -242,33 +245,33 @@ namespace ClueDetail.Features.Host.ClueFake
 
             if (room == null || player == null || player.PublicInfo == null)
             {
-                error = "房间或玩家不可用。";
+                error = LanguageText.T(LangOf(player), "fake.roomUnavailable");
                 return false;
             }
 
             // 与原版 RelayDeviceChat（0.1.18 :177827）同一组前置条件。
             if (room.State != EGameState.Survive)
             {
-                error = "线索伪造只能在生存阶段使用。";
+                error = LanguageText.T(LangOf(player), "fake.surviveOnly");
                 return false;
             }
 
             if (!player.IsAlive)
             {
-                error = "死者不能执行线索伪造。";
+                error = LanguageText.T(LangOf(player), "fake.dead");
                 return false;
             }
 
             if (!IsBlackTeam(room, player))
             {
-                error = "只有黑方或黑幕能执行线索伪造。";
+                error = LanguageText.T(LangOf(player), "fake.blackOnly");
                 return false;
             }
 
             chat = ClueFakeLogic.FindChatDevice(deviceId);
             if (chat == null || !chat.IsOccupiedBy(player))
             {
-                error = "必须在发信机上执行（先打开一台发信机）。";
+                error = LanguageText.T(LangOf(player), "fake.needChatDevice");
                 return false;
             }
 
@@ -306,7 +309,7 @@ namespace ClueDetail.Features.Host.ClueFake
             string t = (token ?? string.Empty).Trim();
             if (t.Length == 0)
             {
-                error = "参数不能为空。";
+                error = LanguageText.T(LangOf(player), "fake.emptyArg");
                 return false;
             }
 
@@ -338,12 +341,12 @@ namespace ClueDetail.Features.Host.ClueFake
                     }
 
                     int minutes;
-                    if (!ClueFakeLogic.TryParseClock(t, out minutes, out error))
+                    if (!ClueFakeLogic.TryParseClock(t, LangOf(player), out minutes, out error))
                     {
                         return false;
                     }
 
-                    if (!ClueFakeLogic.IsWritableClock(minutes, out error))
+                    if (!ClueFakeLogic.IsWritableClock(minutes, LangOf(player), out error))
                     {
                         return false;
                     }
@@ -365,7 +368,7 @@ namespace ClueDetail.Features.Host.ClueFake
                     }
 
                     int pid;
-                    if (!ClueFakeLogic.TryResolvePerson(room, t, out pid, out error))
+                    if (!ClueFakeLogic.TryResolvePerson(room, t, LangOf(player), out pid, out error))
                     {
                         return false;
                     }
@@ -393,20 +396,21 @@ namespace ClueDetail.Features.Host.ClueFake
                         List<int> pool = ClueFakeLogic.RoomPool();
                         if (pool.Count == 0)
                         {
-                            error = "没有可伪造的房间。";
+                            error = LanguageText.T(LangOf(player), "fake.noRooms");
                             return false;
                         }
 
                         roomId = pool[new global::System.Random().Next(pool.Count)];
                     }
-                    else if (!ClueFakeLogic.TryResolveRoom(t, out roomId, out error))
+                    else if (!ClueFakeLogic.TryResolveRoom(t, LangOf(player), out roomId, out error))
                     {
                         return false;
                     }
 
                     if (!HasDevice(roomId))
                     {
-                        error = "房间「" + ClueFakeLogic.RoomNameOf(roomId) + "」没有可伪造的设备活动。";
+                        error = LanguageText.T(
+                            LangOf(player), "fake.roomNoDevice", ClueFakeLogic.RoomNameOf(roomId));
                         return false;
                     }
 
@@ -437,7 +441,7 @@ namespace ClueDetail.Features.Host.ClueFake
                     List<EWhatType> options = ClueFakeLogic.ActivitiesOfRoom(session.RoomId);
                     if (options.Count == 0)
                     {
-                        error = "该房间没有可伪造的活动。";
+                        error = LanguageText.T(LangOf(player), "fake.noActivities");
                         return false;
                     }
 
@@ -446,7 +450,8 @@ namespace ClueDetail.Features.Host.ClueFake
                     {
                         what = options[new global::System.Random().Next(options.Count)];
                     }
-                    else if (!ClueFakeLogic.TryResolveActivity(session.RoomId, t, out what, out error))
+                    else if (!ClueFakeLogic.TryResolveActivity(
+                                 session.RoomId, t, LangOf(player), out what, out error))
                     {
                         return false;
                     }
@@ -458,7 +463,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 }
 
                 default:
-                    error = "参数过多（最多 4 个：时间 人物 房间 活动）。";
+                    error = LanguageText.T(LangOf(player), "fake.tooManyArgs");
                     return false;
             }
         }
@@ -485,6 +490,7 @@ namespace ClueDetail.Features.Host.ClueFake
         {
             // 回执走发信机频道（玩家是在发信机 UI 里输入的），所以这里取当前发信机的设备号。
             int deviceId = chat == null ? 0 : chat.ID;
+            int lang = LangOf(player);
             string error;
 
             if (!ClueFakeLogic.TryConsumeQuota(room, player, out error))
@@ -527,16 +533,32 @@ namespace ClueDetail.Features.Host.ClueFake
 
                 int pending = ClueFakeState.PendingRewriteCount;
 
-                string rewriteMessage = slot.MarkOnly
-                    ? "已记录：下一条**你**的线索将原样保留，但会被标记为伪造。"
-                    : "已记录改写：下一条**你**的线索"
-                        + (session.HasTimeOffset
-                            ? "时间偏移 " + (session.TimeOffset >= 0 ? "+" : "") + session.TimeOffset + " 分钟"
-                            : (session.RealTime ? "时间保留真实" : "时间改为 " + ShortClockOf(session.Time)))
-                        + "，"
-                        + (session.RealPerson ? "身份保留真实" : "身份改为 " + ClueFakeLogic.PersonNameOf(room, session.PersonId))
-                        + "。剩余可录入次数 " + ClueFakeLogic.RemainingText(room, player) + "。"
-                        + (pending > 1 ? "（前面还有 " + (pending - 1) + " 条排队）" : "");
+                string rewriteMessage;
+                if (slot.MarkOnly)
+                {
+                    rewriteMessage = LanguageText.T(lang, "fake.rewrite.markOnly");
+                }
+                else
+                {
+                    string timePart = session.HasTimeOffset
+                        ? LanguageText.T(
+                            lang, "fake.rewrite.timeOffset",
+                            (session.TimeOffset >= 0 ? "+" : "") + session.TimeOffset)
+                        : (session.RealTime
+                            ? LanguageText.T(lang, "fake.rewrite.timeReal")
+                            : LanguageText.T(lang, "fake.rewrite.timeSet", ShortClockOf(session.Time)));
+
+                    string personPart = session.RealPerson
+                        ? LanguageText.T(lang, "fake.rewrite.personReal")
+                        : LanguageText.T(
+                            lang, "fake.rewrite.personSet",
+                            ClueFakeLogic.PersonNameOf(room, session.PersonId));
+
+                    rewriteMessage = LanguageText.T(
+                        lang, "fake.rewrite.body", timePart, personPart,
+                        ClueFakeLogic.RemainingText(room, player),
+                        pending > 1 ? LanguageText.T(lang, "fake.rewrite.queue", pending - 1) : string.Empty);
+                }
 
                 Reply(room, player, deviceId, ChatChannelMask.Secret, rewriteMessage);
                 return;
@@ -546,7 +568,7 @@ namespace ClueDetail.Features.Host.ClueFake
             if (session.HasTimeOffset)
             {
                 writeTime = ClueFakeLogic.NowMinutes() + session.TimeOffset;
-                if (!ClueFakeLogic.IsWritableClock(writeTime, out error))
+                if (!ClueFakeLogic.IsWritableClock(writeTime, lang, out error))
                 {
                     ClueFakeState.RefundQuota(room, player, ClueFakeFeature.TeamQuota);
                     ClueFakeState.DropSession(player.PublicInfo.PlayerId);
@@ -556,7 +578,8 @@ namespace ClueDetail.Features.Host.ClueFake
             }
 
             if (!ClueFakeLogic.TryWriteFake(
-                    room, session.PersonId, writeTime, session.RoomId, (EWhatType)session.What, out error))
+                    room, session.PersonId, writeTime, session.RoomId, (EWhatType)session.What,
+                    lang, out error))
             {
                 // 写入失败不扣次数（把刚消耗的还回去）：配额是"成功录入"才计。
                 ClueFakeState.RefundQuota(room, player, ClueFakeFeature.TeamQuota);
@@ -570,12 +593,13 @@ namespace ClueDetail.Features.Host.ClueFake
 
             ClueFakeState.DropSession(player.PublicInfo.PlayerId);
 
-            string message = "虚假线索["
-                + ShortClockOf(writeTime) + "，"
-                + ClueFakeLogic.PersonNameOf(room, session.PersonId) + "于"
-                + ClueFakeLogic.RoomNameOf(session.RoomId)
-                + ClueFakeLogic.WhatNameOf((EWhatType)session.What)
-                + "]已录入。剩余可录入次数 " + ClueFakeLogic.RemainingText(room, player) + "。";
+            string message = LanguageText.T(
+                lang, "fake.written",
+                ShortClockOf(writeTime),
+                ClueFakeLogic.PersonNameOf(room, session.PersonId),
+                ClueFakeLogic.RoomNameOf(session.RoomId),
+                ClueFakeLogic.WhatNameOf((EWhatType)session.What),
+                ClueFakeLogic.RemainingText(room, player));
 
             Reply(room, player, deviceId, ChatChannelMask.Secret, message);
         }
@@ -637,58 +661,60 @@ namespace ClueDetail.Features.Host.ClueFake
         /// <summary><c>/f h</c> / <c>/f help</c>：本命令自身的帮助。</summary>
         private static void Help(ServerGameRoom room, ServerGamePlayer player, int deviceId)
         {
+            int lang = LangOf(player);
             var lines = new List<string>
             {
-                "【线索伪造 /f 帮助】",
-                "语法：/f [时间] [人物] [房间] [活动]",
-                "时间：07:00am/pm、21:49（24 小时制）、469（分钟）",
-                "      +25 / -15 = 基于执行时刻偏移（分钟；x 模式基于下一条线索）",
-                "人物：昵称 / #id / 数字 id / b=黑 / m=黑幕",
-                "房间：选项编号（#n）或房间名；活动：该房间的选项编号",
-                "r = 候选里随机；- = 这一项留到交互式补全",
-                "x = 保留真实值（进入改写模式，等**你**的下一条真实线索）",
-                "  /f x x x    完全原样保留，只把下一条线索标记为伪造",
-                "  /f x m x  时间/房间真实，只把身份改成黑幕玩家",
-                "exit 取消；交互式闲置 120 秒自动取消。",
+                LanguageText.T(lang, "fake.help.1"),
+                LanguageText.T(lang, "fake.help.2"),
+                LanguageText.T(lang, "fake.help.3"),
+                LanguageText.T(lang, "fake.help.4"),
+                LanguageText.T(lang, "fake.help.5"),
+                LanguageText.T(lang, "fake.help.6"),
+                LanguageText.T(lang, "fake.help.7"),
+                LanguageText.T(lang, "fake.help.8"),
+                LanguageText.T(lang, "fake.help.9"),
+                LanguageText.T(lang, "fake.help.10"),
+                LanguageText.T(lang, "fake.help.11"),
             };
             Reply(room, player, deviceId, ChatChannelMask.Secret, null, lines);
         }
         private static void Prompt(ServerGameRoom room, ServerGamePlayer player, int deviceId, ClueFakeState.Session session)
         {
+            int lang = LangOf(player);
             var lines = new List<string>();
 
             switch (FirstMissing(session))
             {
                 case ClueFakeState.Step.Time:
-                    lines.Add("请输入时间，格式为07:00am/pm，输入exit退出");
-                    lines.Add("#x 保留真实时间（进入改写模式）");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.time.1"));
+                    lines.Add(LanguageText.T(lang, "fake.prompt.time.2"));
                     break;
 
                 case ClueFakeState.Step.Person:
-                    lines.Add("请选择记录身份，格式为一个数字，也可兼容id输入，可用选项");
-                    lines.AddRange(PersonOptions(room));
-                    lines.Add("#x 保留真实身份（进入改写模式）");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.person.1"));
+                    lines.AddRange(PersonOptions(room, lang));
+                    lines.Add(LanguageText.T(lang, "fake.prompt.person.2"));
                     break;
 
                 case ClueFakeState.Step.Room:
-                    lines.Add("请选择房间，可用选项");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.room.1"));
                     lines.AddRange(RoomOptions());
-                    lines.Add("#r 在可用列表内随机选择");
-                    lines.Add("#x 保留真实房间（改写模式下房间不能单独伪造）");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.room.2"));
+                    lines.Add(LanguageText.T(lang, "fake.prompt.room.3"));
                     break;
 
                 case ClueFakeState.Step.Activity:
-                    lines.Add("请选择设施与活动，可用选项");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.activity.1"));
                     lines.AddRange(ActivityOptions(session.RoomId));
-                    lines.Add("#r 在可用列表中随机选择");
-                    lines.Add("#x 保留真实活动（改写模式下活动不能单独伪造）");
+                    lines.Add(LanguageText.T(lang, "fake.prompt.activity.2"));
+                    lines.Add(LanguageText.T(lang, "fake.prompt.activity.3"));
                     break;
             }
 
             Reply(room, player, deviceId, ChatChannelMask.Secret, null, lines);
         }
 
-        private static IEnumerable<string> PersonOptions(ServerGameRoom room)
+        private static IEnumerable<string> PersonOptions(ServerGameRoom room, int lang)
         {
             var list = new List<string>();
             for (int i = 0; room.Players != null && i < room.Players.Count; i++)
@@ -709,7 +735,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 lines.Add(i + 1 < list.Count ? list[i] + "  " + list[i + 1] : list[i]);
             }
 
-            lines.Add("#b 黑方   #m 黑幕");
+            lines.Add(LanguageText.T(lang, "fake.personOptions.tail"));
             return lines;
         }
 
@@ -766,6 +792,12 @@ namespace ClueDetail.Features.Host.ClueFake
             ServerGameRoom room, ServerGamePlayer player, int deviceId, ChatChannelMask channel, string single)
         {
             Reply(room, player, deviceId, channel, single, null);
+        }
+
+        /// <summary>回执对象自己的玩家 id；PublicInfo 缺失时按 0（未知）处理，文案回退英文。</summary>
+        private static int LangOf(ServerGamePlayer player)
+        {
+            return player != null && player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
         }
 
         private static void Reply(

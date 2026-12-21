@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
     <!-- 0.1.21 删除了回放时间线系统；回放代码用 #if TIMELINE 保留，-p:HasTimeline=true 可重新启用。 -->
@@ -46,6 +46,11 @@
       <HintPath>$(GameManaged)\Google.Protobuf.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- 语言 JSON 只走 Newtonsoft（游戏自带）；netstandard2.1 下没有 System.Text.Json。 -->
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(GameManaged)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine">
       <HintPath>$(GameManaged)\UnityEngine.dll</HintPath>
       <Private>false</Private>
@@ -69,6 +74,13 @@
       <HintPath>$(GameManaged)\Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+
+  <!-- 语言词条随插件部署：lang\<code>.json 与 lang\custom\*.json 由运行期目录读取。 -->
+  <ItemGroup>
+    <None Update="lang\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

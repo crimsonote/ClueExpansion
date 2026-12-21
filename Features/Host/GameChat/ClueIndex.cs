@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using HarmonyLib;
 using Protocol;
 using ServerDevice = Server.Game.Device;
@@ -158,17 +159,17 @@ namespace ClueDetail.Features.Host.GameChat
         {
             string who = WhoOf(row.PlayerId, row.RealOwner, viewerId);
             string room = RoomNameOf(row.RoomId);
-            string act = ActOf(row.PlayerId, row.What, row.Breaker, row.DeviceId);
+            string act = ActOf(row.PlayerId, row.What, row.Breaker, row.DeviceId, viewerId);
             string when = ClockOf(row.Time);
 
             // 与官方文本消息同句式：`{谁}在{时间}于{房间}{动作}`；
             // 销毁线索多一段「{设备}处」（官方只到房间，这是 /clue 的增强）。
             if (IsDestroyRow(row) && TryDeviceName(row.DeviceId, out string dev))
             {
-                return $"{who}在{when}于{room}{dev}处{act}";
+                return LanguageText.T(viewerId, "clue.row.destroyed", who, when, room, dev, act);
             }
 
-            return $"{who}在{when}于{room}{act}";
+            return LanguageText.T(viewerId, "clue.row", who, when, room, act);
         }
 
         /// <summary>
@@ -234,7 +235,7 @@ namespace ClueDetail.Features.Host.GameChat
         }
 
         /// <summary>活动：角色线索走原版两选一，其余走设备活动词条。</summary>
-        private static string ActOf(int playerId, int what, int breaker = -1, int deviceId = 0)
+        private static string ActOf(int playerId, int what, int breaker, int deviceId, int viewerId)
         {
             // ══════════════════ 临时判例（2026-10-20，可整体移除）══════════════════
             // 黑幕关闭破坏点时，/clue 里显示它具体关了什么，而不是笼统的「切断了电力」。
@@ -242,12 +243,12 @@ namespace ClueDetail.Features.Host.GameChat
             // 依旧是 WhatCutPower（原版口径），所以不存在兼容性问题。
             if (breaker == 0)
             {
-                return "关闭了身份识别器";
+                return LanguageText.T(viewerId, "clue.breaker.identity");
             }
 
             if (breaker == 1)
             {
-                return "关闭了时间服务器";
+                return LanguageText.T(viewerId, "clue.breaker.clock");
             }
             // ══════════════════════════════════════════════════════════════════
 
@@ -696,7 +697,7 @@ namespace ClueDetail.Features.Host.GameChat
                             break;
                         case 'a':
                         case 'A':
-                        probe = ActOf(row.PlayerId, row.What, row.Breaker);
+                        probe = ActOf(row.PlayerId, row.What, row.Breaker, 0, viewerId);
                             break;
                     }
 

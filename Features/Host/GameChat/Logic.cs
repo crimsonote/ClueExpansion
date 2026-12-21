@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using ClueDetail.Core.Language;
 using Protocol;
 using ServerDevice = Server.Game.Device;
 using ServerDeviceManager = Server.Game.DeviceManager;
@@ -31,9 +32,15 @@ namespace ClueDetail.Features.Host.GameChat
         }
 
         /// <summary>本阶段可用的命令清单（给 <c>/help</c> 与会议报告用）。</summary>
-        private static string[] AvailableCommands(ServerGameRoom room)
+        private static string[] AvailableCommands(ServerGameRoom room, int playerId)
         {
-            return ChatCommandTable.HelpLines(room);
+            return ChatCommandTable.HelpLines(room, playerId);
+        }
+
+        /// <summary>回执对象自己的玩家 id；PublicInfo 缺失时按 0（未知）处理，文案回退英文。</summary>
+        private static int LangOf(ServerGamePlayer player)
+        {
+            return player != null && player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
         }
 
         // ══════════════════ /say ══════════════════
@@ -44,14 +51,14 @@ namespace ClueDetail.Features.Host.GameChat
             // 2026-10-28 起调查阶段也可用（黑队沟通需要）。
             if (room.State != EGameState.Lobby && room.State != EGameState.Trial && room.State != EGameState.Detective)
             {
-                Reply(room, player, "私聊只在大厅、会议与调查阶段可用。");
+                Reply(room, player, LanguageText.T(LangOf(player), "say.phase"));
                 return;
             }
 
             string[] parts = arg.Split(new[] { ' ', '\t' }, global::System.StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2)
             {
-                Reply(room, player, "用法：/say <昵称|玩家ID|0> <消息>（0 = 黑队互发）");
+                Reply(room, player, LanguageText.T(LangOf(player), "say.usage.zero"));
                 return;
             }
 
@@ -59,7 +66,7 @@ namespace ClueDetail.Features.Host.GameChat
             string message = arg.Substring(arg.IndexOf(who, global::System.StringComparison.Ordinal) + who.Length).Trim();
             if (message.Length == 0)
             {
-                Reply(room, player, "用法：/say <昵称|玩家ID|0> <消息>");
+                Reply(room, player, LanguageText.T(LangOf(player), "say.usage"));
                 return;
             }
 
@@ -70,14 +77,14 @@ namespace ClueDetail.Features.Host.GameChat
                 // 分开报错：不是黑队 / 是黑队但队友不在线，两种原因不能混成一句。
                 if (!IsBlackTeam(room, player))
                 {
-                    Reply(room, player, "只有黑 / 黑幕才能用 /say 0。");
+                    Reply(room, player, LanguageText.T(LangOf(player), "say.zeroOnlyBlack"));
                     return;
                 }
 
                 target = FindPartner(room, player);
                 if (target == null)
                 {
-                    Reply(room, player, "队友当前不在线。");
+                    Reply(room, player, LanguageText.T(LangOf(player), "say.partnerOffline"));
                     return;
                 }
             }
@@ -86,14 +93,14 @@ namespace ClueDetail.Features.Host.GameChat
                 target = FindTarget(room, who);
                 if (target == null)
                 {
-                    Reply(room, player, $"找不到玩家「{who}」（可用昵称或座位号）。");
+                    Reply(room, player, LanguageText.T(LangOf(player), "say.targetNotFound", who));
                     return;
                 }
             }
 
             if (target == player)
             {
-                Reply(room, player, "不能私聊自己。");
+                Reply(room, player, LanguageText.T(LangOf(player), "say.self"));
                 return;
             }
 
@@ -104,8 +111,10 @@ namespace ClueDetail.Features.Host.GameChat
             bool senderDead = !player.IsAlive;
 
             // 只有双方可见：目标一份、发送者一份回执，其余人一个字节都不发。
-            SendChat(room, target, player, $"[私聊] {player.Name}：{message}", senderDead);
-            SendChat(room, player, player, $"已向 {target.Name} 发送私聊：{message}", senderDead);
+            SendChat(room, target, player,
+                LanguageText.T(LangOf(player), "say.toTarget", player.Name, message), senderDead);
+            SendChat(room, player, player,
+                LanguageText.T(LangOf(player), "say.sent", target.Name, message), senderDead);
         }
 
         /// <summary>自己是不是黑队（黑幕或黑）。</summary>
@@ -171,14 +180,14 @@ namespace ClueDetail.Features.Host.GameChat
         {
             if (room.State != EGameState.PickCharacter && room.State != EGameState.Lobby)
             {
-                Reply(room, player, "/skill 只能在选人阶段使用。");
+                Reply(room, player, LanguageText.T(LangOf(player), "skill.phase"));
                 return;
             }
 
             string key = arg.Trim();
             if (key.Length == 0)
             {
-                Reply(room, player, "用法：/skill <角色名|random>（模型不变，只换技能）");
+                Reply(room, player, LanguageText.T(LangOf(player), "skill.usage"));
                 return;
             }
 
@@ -210,12 +219,12 @@ namespace ClueDetail.Features.Host.GameChat
 
             if (data == null)
             {
-                Reply(room, player, $"找不到角色「{key}」。");
+                Reply(room, player, LanguageText.T(LangOf(player), "skill.notFound", key));
                 return;
             }
 
             player.SkillComponent.AllocateSkill(data);
-            Reply(room, player, $"技能已切换为「{data.Skill}」，仅你可见。");
+            Reply(room, player, LanguageText.T(LangOf(player), "skill.done", data.Skill));
         }
         /// <summary>按昵称（模糊）或座位号找玩家。</summary>
         private static ServerGamePlayer FindTarget(ServerGameRoom room, string who)
@@ -310,7 +319,7 @@ namespace ClueDetail.Features.Host.GameChat
         {
             if (room.State != EGameState.Trial)
             {
-                Reply(room, player, "线索搜索只在会议阶段可用。");
+                Reply(room, player, LanguageText.T(LangOf(player), "clue.phase"));
                 return;
             }
 
@@ -329,15 +338,15 @@ namespace ClueDetail.Features.Host.GameChat
                 // 各行宽度按 MaxLineWidth=50 核过（最宽 48），默认配置下不会折行。
                 Reply(room, player, null, new List<string>
                 {
-                    "【/clue 用法】仅会议可用 ｜ 空格 = 同时满足",
-                    "/clue t:7:00am-7:30am p:3 r:广播室 a:点燃",
-                    "无条件只报总数 ｜ -词 排除 ｜ 条件可任意叠加",
-                    "t: 时间段 7:00am-7:30am ｜ 比较 t:>420（单位秒）",
-                    "p: 昵称，模糊匹配 ｜ id: 玩家ID，精确相等",
-                    "id: 适合昵称重名或生僻字，编号用 /w 查",
-                    "r: 房间 ｜ a: 详细活动 ｜ 裸词 = 全文匹配",
-                    "例：/clue r:电脑室 -被 ｜ /clue a:点燃 p:3",
-                    "翻页：在查询后加 page:2 ｜ 语法：/c help",
+                    LanguageText.T(LangOf(player), "clue.help.1"),
+                    LanguageText.T(LangOf(player), "clue.help.2"),
+                    LanguageText.T(LangOf(player), "clue.help.3"),
+                    LanguageText.T(LangOf(player), "clue.help.4"),
+                    LanguageText.T(LangOf(player), "clue.help.5"),
+                    LanguageText.T(LangOf(player), "clue.help.6"),
+                    LanguageText.T(LangOf(player), "clue.help.7"),
+                    LanguageText.T(LangOf(player), "clue.help.8"),
+                    LanguageText.T(LangOf(player), "clue.help.9"),
                 });
                 return;
             }
@@ -366,9 +375,9 @@ namespace ClueDetail.Features.Host.GameChat
                 int total = Search(player, string.Empty).Count;
                 Reply(room, player, null, new List<string>
                 {
-                    $"【我的线索】共 {total} 条（已省略明细，避免刷屏）",
-                    "请加条件检索：/clue r:广播室 ｜ /clue p:某人 ｜ /clue a:点燃",
-                    "时间段 t:7:00am-7:30am ｜ 排除 -词 ｜ 语法 /clue help",
+                    LanguageText.T(LangOf(player), "clue.summary.1", total),
+                    LanguageText.T(LangOf(player), "clue.summary.2"),
+                    LanguageText.T(LangOf(player), "clue.summary.3"),
                 });
                 return;
             }
@@ -376,9 +385,7 @@ namespace ClueDetail.Features.Host.GameChat
             List<ClueRow> rows = Search(player, query);
 
             var lines = new List<string>();
-            lines.Add(rows.Count == 0
-                ? "【搜索结果】命中 0 条"
-                : $"【搜索结果】命中 {rows.Count} 条");
+            lines.Add(LanguageText.T(LangOf(player), "clue.result.count", rows.Count));
 
             // 黑 / 黑幕 / 死者能看到「哪一条是伪造的」——行首标注；其他人只看得到末尾的数量提示。
             bool markFake = CanMarkFake(player);
@@ -387,7 +394,7 @@ namespace ClueDetail.Features.Host.GameChat
                 string text = rows[i].Text;
                 if (markFake && rows[i].Fake)
                 {
-                    text = "[伪造] " + text;
+                    text = LanguageText.T(LangOf(player), "clue.fakeMark", text);
                 }
 
                 lines.Add(text);
@@ -395,7 +402,7 @@ namespace ClueDetail.Features.Host.GameChat
 
             if (rows.Count == 0)
             {
-                lines.Add("（没有符合条件的线索；/clue help 看语法）");
+                lines.Add(LanguageText.T(LangOf(player), "clue.result.empty"));
             }
 
             // 伪造提示只在**会议开始的一次性播报**里出现（Report.SendReport 的 ReportHint）：
@@ -428,8 +435,8 @@ namespace ClueDetail.Features.Host.GameChat
             if (pages > 1)
             {
                 string tip = page < pages
-                    ? $"第 {page}/{pages} 页 ｜ 下一页：/clue {query} page:{page + 1}"
-                    : $"第 {page}/{pages} 页 ｜ 已到最后一页";
+                    ? LanguageText.T(LangOf(player), "clue.page.next", page, pages, query, page + 1)
+                    : LanguageText.T(LangOf(player), "clue.page.last", page, pages);
                 SendChat(room, player, player, tip);
             }
         }
@@ -453,7 +460,7 @@ namespace ClueDetail.Features.Host.GameChat
         {
             if (room.Players == null || room.Players.Count == 0)
             {
-                Reply(room, player, "当前没有玩家。");
+                Reply(room, player, LanguageText.T(LangOf(player), "who.empty"));
                 return;
             }
 
@@ -470,13 +477,15 @@ namespace ClueDetail.Features.Host.GameChat
             list.Sort((a, b) => a.PublicInfo.PlayerId.CompareTo(b.PublicInfo.PlayerId));
 
             int me = player.PublicInfo != null ? player.PublicInfo.PlayerId : -1;
-            var lines = new List<string> { "【玩家一览】/say 可用 ID 或昵称" };
+            var lines = new List<string> { LanguageText.T(LangOf(player), "who.header") };
             for (int i = 0; i < list.Count; i++)
             {
                 ServerGamePlayer p = list[i];
                 int id = p.PublicInfo.PlayerId;
-                string mark = id == me ? "（你）" : (p.IsAlive ? string.Empty : "（已死亡）");
-                lines.Add($"#{id} {p.Name}{mark}");
+                string mark = id == me
+                    ? LanguageText.T(LangOf(player), "who.you")
+                    : (p.IsAlive ? string.Empty : LanguageText.T(LangOf(player), "who.dead"));
+                lines.Add(LanguageText.T(LangOf(player), "who.line", id, p.Name, mark));
             }
 
             Reply(room, player, null, lines);
@@ -487,8 +496,9 @@ namespace ClueDetail.Features.Host.GameChat
         /// <summary>报到式帮助：只发本模块的命令，**不吞**（让其它模块继续报各自的）。</summary>
         private static void CmdHelp(ServerGameRoom room, ServerGamePlayer player)
         {
-            var lines = new List<string> { "【ClueDetail 命令】" };
-            lines.AddRange(AvailableCommands(room));
+            int id = LangOf(player);
+            var lines = new List<string> { LanguageText.T(id, "help.header") };
+            lines.AddRange(AvailableCommands(room, id));
             Reply(room, player, null, lines);
         }
 
@@ -944,7 +954,7 @@ namespace ClueDetail.Features.Host.GameChat
                 // 取不到就退回房间号
             }
 
-            return $"房间{roomId}";
+            return LanguageText.T("clue.roomFallback", roomId);
         }
 
         /// <summary>活动显示名（与客户端同一套：<c>GetText(what.ToString())</c>）。</summary>

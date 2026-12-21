@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using HarmonyLib;
 using Protocol;
 using ServerDeviceManager = Server.Game.DeviceManager;
@@ -139,7 +140,7 @@ namespace ClueDetail.Features.Host.GameChat
             }
 
             // 再帮助，且与 /help 完全一致（同一个可用命令表）。
-            Reply(room, player, null, HelpLines(room));
+            Reply(room, player, null, HelpLines(room, player.PublicInfo.PlayerId));
 
             // 最末尾：已搜索尸体的基本死亡信息。
             if (DeathSummaryEnabled)
@@ -155,10 +156,10 @@ namespace ClueDetail.Features.Host.GameChat
         }
 
         /// <summary><c>/help</c> 与会议报告共用的帮助正文。</summary>
-        private static List<string> HelpLines(ServerGameRoom room)
+        private static List<string> HelpLines(ServerGameRoom room, int playerId)
         {
-            var lines = new List<string> { "【ClueDetail 命令】" };
-            lines.AddRange(AvailableCommands(room));
+            var lines = new List<string> { LanguageText.T(playerId, "help.header") };
+            lines.AddRange(AvailableCommands(room, playerId));
             return lines;
         }
 

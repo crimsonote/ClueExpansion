@@ -1,43 +1,42 @@
 ﻿namespace ClueDetail.Core.Language
 {
     /// <summary>
-    /// 命令与提示文本的最小本地化入口：按语言在中文、英文两列之间取一条。
+    /// 命令与提示文本的本地化入口：把键交给 <see cref="LanguageCatalog"/>，按玩家语言取文本。
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 这是雏形：游戏支持 9 种语言（见 <see cref="LanguageCodes"/>），现在只按「中文 / 其它」二分
-    /// —— <c>zh</c> 与 <c>zh-TW</c> 取中文列，其余语言取英文列。以后要细分时，
-    /// 只需在 <see cref="T(string, string, string)"/> 里加列，调用点不用改。
+    /// 词条存放在 <c>lang\&lt;code&gt;.json</c>（随插件提供）与
+    /// <c>BepInEx\config\ClueDetail\lang\</c>（用户覆盖），加载顺序与回退规则见
+    /// <see cref="LanguageCatalog"/>。
     /// </para>
     /// <para>
-    /// 语言无法识别（未登记、空值、别名也解析不了）时返回英文列，不抛异常。
+    /// 调用点一律写**字面量键**，<c>tools\check-language.ps1</c> 靠它核对"代码用到的键都存在"。
+    /// 占位符写 <c>{0}</c>、<c>{1}</c>，按参数顺序填；富文本标签（如 <c>&lt;color&gt;</c>）
+    /// 原样保留，不做转义。
     /// </para>
     /// <para>
-    /// 后续逐功能迁移：现有功能的文案仍以中文硬编码为主，需要时逐个改用本类；
-    /// 不批量改其它功能，目前只有 <c>/lang</c> 命令的回执作为使用方示例。
+    /// 同一玩家在不同模组里的语言由共享语言表统一（<see cref="LanguageBridge"/>）；
+    /// 玩家没登记时依次回退房间语言、房主本机语言。
     /// </para>
     /// </remarks>
     internal static class LanguageText
     {
-        /// <summary>按玩家登记的语言取文本；玩家没有登记时按无法识别处理（英文）。</summary>
-        public static string T(int playerId, string zh, string en)
+        /// <summary>按玩家登记的语言取文本并填占位符。</summary>
+        public static string T(int playerId, string key, params object[] args)
         {
-            return T(LanguageBridge.Get(playerId), zh, en);
+            return LanguageCatalog.T(playerId, key, args);
         }
 
-        /// <summary>
-        /// 按已知语言取文本。<paramref name="lang"/> 接受代码、枚举名、显示名或别名
-        /// （统一经 <see cref="LanguageCodes.Normalize"/>）；中文列只覆盖 <c>zh</c> 与 <c>zh-TW</c>。
-        /// </summary>
-        public static string T(string lang, string zh, string en)
+        /// <summary>按已知语言（代码、枚举名、显示名或别名）取文本并填占位符。</summary>
+        public static string T(string lang, string key, params object[] args)
         {
-            string code = LanguageCodes.Normalize(lang);
-            if (code == "zh" || code == "zh-TW")
-            {
-                return zh;
-            }
+            return LanguageCatalog.T(lang, key, args);
+        }
 
-            return en;
+        /// <summary>没有玩家上下文时按房主本机语言取文本（少用；命令回执应传玩家 id）。</summary>
+        public static string T(string key, params object[] args)
+        {
+            return LanguageCatalog.T(key, args);
         }
     }
 }

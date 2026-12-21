@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using ClueDetail.Core.Language;
 using Protocol;
 using ServerGamePlayer = Server.Game.Player;
 using ServerGameRoom = Server.Game.GameRoom;
@@ -63,14 +64,14 @@ namespace ClueDetail.Features.Host.GameChat
         /// <summary>别名（小写，含单字母）。</summary>
         public string[] Aliases = new string[0];
 
-        /// <summary>帮助里显示的用法（不含斜杠）。</summary>
-        public string Usage;
+        /// <summary>帮助里显示的用法（不含斜杠）；词条键，按玩家语言渲染。</summary>
+        public string UsageKey;
 
-        /// <summary>一句话说明。</summary>
-        public string Description;
+        /// <summary>一句话说明；词条键，按玩家语言渲染。</summary>
+        public string DescriptionKey;
 
-        /// <summary>除主行之外额外显示在帮助里的行（例如 <c>/c help</c>）。</summary>
-        public string[] ExtraHelp = new string[0];
+        /// <summary>除主行之外额外显示在帮助里的行（例如 <c>/c help</c>）；词条键。</summary>
+        public string[] ExtraHelpKeys = new string[0];
 
         /// <summary>接受哪些频道。</summary>
         public ChatChannelMask Channels = ChatChannelMask.Public;
@@ -260,9 +261,9 @@ namespace ClueDetail.Features.Host.GameChat
 
         /// <summary>
         /// 按阶段生成帮助行。格式与原来的 <c>AvailableCommands</c> 一致：
-        /// <c>/c [条件...]  搜索线索（= /clue）</c>。
+        /// <c>/c [条件...]  搜索线索（= /clue）</c>。文案按 <paramref name="playerId"/> 的语言渲染。
         /// </summary>
-        internal static string[] HelpLines(ServerGameRoom room)
+        internal static string[] HelpLines(ServerGameRoom room, int playerId)
         {
             ChatPhaseMask phase = room == null ? ChatPhaseMask.Any : PhaseOf(room.State);
             var lines = new List<string>();
@@ -277,21 +278,21 @@ namespace ClueDetail.Features.Host.GameChat
 
                 string shortName = def.Aliases.Length > 0 ? def.Aliases[0] : def.Name;
                 string line = "/" + shortName;
-                if (!string.IsNullOrEmpty(def.Usage))
+                if (!string.IsNullOrEmpty(def.UsageKey))
                 {
-                    line += " " + def.Usage;
+                    line += " " + LanguageText.T(playerId, def.UsageKey);
                 }
 
-                if (!string.IsNullOrEmpty(def.Description))
+                if (!string.IsNullOrEmpty(def.DescriptionKey))
                 {
-                    line += "  " + def.Description;
+                    line += "  " + LanguageText.T(playerId, def.DescriptionKey);
                 }
 
                 lines.Add(line);
 
-                for (int k = 0; k < def.ExtraHelp.Length; k++)
+                for (int k = 0; k < def.ExtraHelpKeys.Length; k++)
                 {
-                    lines.Add(def.ExtraHelp[k]);
+                    lines.Add(LanguageText.T(playerId, def.ExtraHelpKeys[k]));
                 }
             }
 

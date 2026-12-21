@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using Protocol;
 using ServerChatDevice = Server.Game.ChatDevice;
 using ServerDevice = Server.Game.Device;
@@ -142,7 +143,7 @@ namespace ClueDetail.Features.Host.ClueFake
         /// <summary>
         /// 解析时间参数：<c>07:00am</c> / <c>7:49</c> / <c>7:49pm</c> / <c>469</c>。
         /// </summary>
-        internal static bool TryParseClock(string text, out int minutes, out string error)
+        internal static bool TryParseClock(string text, int langId, out int minutes, out string error)
         {
             minutes = 0;
             error = null;
@@ -150,7 +151,7 @@ namespace ClueDetail.Features.Host.ClueFake
             string s = (text ?? string.Empty).Trim();
             if (s.Length == 0)
             {
-                error = "时间不能为空。";
+                error = LanguageText.T(langId, "fake.logic.timeEmpty");
                 return false;
             }
 
@@ -160,7 +161,7 @@ namespace ClueDetail.Features.Host.ClueFake
             {
                 if (raw < 0 || raw > 1439)
                 {
-                    error = "时间必须在 0~1439 之间（或写成 7:49am）。";
+                    error = LanguageText.T(langId, "fake.logic.timeRange");
                     return false;
                 }
 
@@ -182,13 +183,13 @@ namespace ClueDetail.Features.Host.ClueFake
                 || !global::System.Int32.TryParse(parts[0], out hour)
                 || !global::System.Int32.TryParse(parts[1], out minute))
             {
-                error = "时间格式应为 07:00am/pm、21:49（24 小时制），或直接给游戏内分钟（如 469）。";
+                error = LanguageText.T(langId, "fake.logic.timeFormat");
                 return false;
             }
 
             if (minute < 0 || minute > 59)
             {
-                error = "分钟必须在 0~59 之间。";
+                error = LanguageText.T(langId, "fake.logic.minuteRange");
                 return false;
             }
 
@@ -196,7 +197,7 @@ namespace ClueDetail.Features.Host.ClueFake
             {
                 if (hour < 1 || hour > 12)
                 {
-                    error = "带 am/pm 时小时必须在 1~12 之间。";
+                    error = LanguageText.T(langId, "fake.logic.hourAmPm");
                     return false;
                 }
 
@@ -217,7 +218,7 @@ namespace ClueDetail.Features.Host.ClueFake
             // 不带 am/pm ⇒ 按 24 小时制（21:49 = 晚 9:49）。
             if (hour < 0 || hour > 23)
             {
-                error = "24 小时制的小时必须在 0~23 之间。";
+                error = LanguageText.T(langId, "fake.logic.hour24");
                 return false;
             }
 
@@ -239,19 +240,19 @@ namespace ClueDetail.Features.Host.ClueFake
         }
 
         /// <summary>可写入的线索时间范围：07:00 ~ 23:59（允许写到「现在」之后，伪证本来就是伪造的）。</summary>
-        internal static bool IsWritableClock(int minutes, out string error)
+        internal static bool IsWritableClock(int minutes, int langId, out string error)
         {
             error = null;
 
             if (minutes < GameStartMinute)
             {
-                error = "时间不能早于开局（7:00am）。";
+                error = LanguageText.T(langId, "fake.logic.timeBeforeStart");
                 return false;
             }
 
             if (minutes > 23 * 60 + 59)
             {
-                error = "时间不能晚于 23:59。";
+                error = LanguageText.T(langId, "fake.logic.timeAfterEnd");
                 return false;
             }
 
@@ -261,7 +262,8 @@ namespace ClueDetail.Features.Host.ClueFake
         // ══════════════════ 解析：人物 ══════════════════
 
         /// <summary>解析人物：昵称 / <c>#id</c> / 数字 id / <c>b</c>（黑）/ <c>m</c>（黑幕）。</summary>
-        internal static bool TryResolvePerson(ServerGameRoom room, string text, out int playerId, out string error)
+        internal static bool TryResolvePerson(
+            ServerGameRoom room, string text, int langId, out int playerId, out string error)
         {
             playerId = 0;
             error = null;
@@ -274,7 +276,7 @@ namespace ClueDetail.Features.Host.ClueFake
 
             if (s.Length == 0)
             {
-                error = "人物不能为空。";
+                error = LanguageText.T(langId, "fake.logic.personEmpty");
                 return false;
             }
 
@@ -283,7 +285,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 ServerGamePlayer black = FindBlack(room);
                 if (black == null)
                 {
-                    error = "本局没有黑方（黑）。";
+                    error = LanguageText.T(langId, "fake.logic.noBlack");
                     return false;
                 }
 
@@ -296,7 +298,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 ServerGamePlayer master = FindMastermind(room);
                 if (master == null)
                 {
-                    error = "本局没有黑幕。";
+                    error = LanguageText.T(langId, "fake.logic.noMastermind");
                     return false;
                 }
 
@@ -310,7 +312,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 ServerGamePlayer byId = FindById(room, id);
                 if (byId == null)
                 {
-                    error = "房间里没有 #" + id + "。";
+                    error = LanguageText.T(langId, "fake.logic.noPlayerById", id);
                     return false;
                 }
 
@@ -345,7 +347,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 return true;
             }
 
-            error = "找不到玩家「" + text + "」。";
+            error = LanguageText.T(langId, "fake.logic.playerNotFound", text);
             return false;
         }
 
@@ -401,7 +403,7 @@ namespace ClueDetail.Features.Host.ClueFake
         // ══════════════════ 解析：房间 / 活动 ══════════════════
 
         /// <summary>解析房间：<c>RoomDic</c> 的编号，或房间显示名（精确 → 包含）。</summary>
-        internal static bool TryResolveRoom(string text, out int roomId, out string error)
+        internal static bool TryResolveRoom(string text, int langId, out int roomId, out string error)
         {
             roomId = 0;
             error = null;
@@ -414,7 +416,7 @@ namespace ClueDetail.Features.Host.ClueFake
 
             if (s.Length == 0)
             {
-                error = "房间不能为空。";
+                error = LanguageText.T(langId, "fake.logic.roomEmpty");
                 return false;
             }
 
@@ -425,7 +427,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 List<int> pool = RoomPool();
                 if (index < 1 || index > pool.Count)
                 {
-                    error = "房间编号必须在 1~" + pool.Count + " 之间。";
+                    error = LanguageText.T(langId, "fake.logic.roomIndexRange", pool.Count);
                     return false;
                 }
 
@@ -456,12 +458,13 @@ namespace ClueDetail.Features.Host.ClueFake
                 return true;
             }
 
-            error = "找不到房间「" + text + "」。";
+            error = LanguageText.T(langId, "fake.logic.roomNotFound", text);
             return false;
         }
 
         /// <summary>解析活动：候选列表的序号（1 起）或活动显示名。</summary>
-        internal static bool TryResolveActivity(int roomId, string text, out EWhatType what, out string error)
+        internal static bool TryResolveActivity(
+            int roomId, string text, int langId, out EWhatType what, out string error)
         {
             what = EWhatType.WNone;
             error = null;
@@ -469,7 +472,7 @@ namespace ClueDetail.Features.Host.ClueFake
             List<EWhatType> options = ActivitiesOfRoom(roomId);
             if (options.Count == 0)
             {
-                error = "该房间没有可伪造的活动。";
+                error = LanguageText.T(langId, "fake.logic.noActivities");
                 return false;
             }
 
@@ -484,7 +487,7 @@ namespace ClueDetail.Features.Host.ClueFake
             {
                 if (index < 1 || index > options.Count)
                 {
-                    error = "活动编号必须在 1~" + options.Count + " 之间。";
+                    error = LanguageText.T(langId, "fake.logic.activityIndexRange", options.Count);
                     return false;
                 }
 
@@ -501,7 +504,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 }
             }
 
-            error = "找不到活动「" + text + "」。";
+            error = LanguageText.T(langId, "fake.logic.activityNotFound", text);
             return false;
         }
 
@@ -516,20 +519,21 @@ namespace ClueDetail.Features.Host.ClueFake
         /// 行为与原版一致。
         /// </remarks>
         internal static bool TryWriteFake(
-            ServerGameRoom room, int playerId, int time, int roomId, EWhatType what, out string error)
+            ServerGameRoom room, int playerId, int time, int roomId, EWhatType what, int langId,
+            out string error)
         {
             error = null;
 
             ServerDevice device = FindDevice(roomId, what);
             if (device == null)
             {
-                error = "目标房间没有对应活动的设备。";
+                error = LanguageText.T(langId, "fake.logic.noDevice");
                 return false;
             }
 
             if (device.ClueList == null)
             {
-                error = "目标设备的线索表不可用。";
+                error = LanguageText.T(langId, "fake.logic.clueListUnavailable");
                 return false;
             }
 
@@ -543,7 +547,7 @@ namespace ClueDetail.Features.Host.ClueFake
                     && exist.Time == time
                     && exist.RoomId == roomId)
                 {
-                    error = "这台设备上已经有同一条线索了。";
+                    error = LanguageText.T(langId, "fake.logic.duplicate");
                     return false;
                 }
             }
@@ -794,7 +798,10 @@ namespace ClueDetail.Features.Host.ClueFake
 
             if (max <= 0 || ClueFakeState.Remaining(room, player, max, team) <= 0)
             {
-                error = team ? "本阵营这一局的伪装次数已用完。" : "你这一局的伪装次数已用完。";
+                int langId = player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
+                error = team
+                    ? LanguageText.T(langId, "fake.logic.quotaTeam")
+                    : LanguageText.T(langId, "fake.logic.quotaSelf");
                 return false;
             }
 
@@ -843,7 +850,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 // 取不到就退回房间号
             }
 
-            return "房间" + roomId;
+            return LanguageText.T("clue.roomFallback", roomId);
         }
 
         /// <summary>活动显示名（优先本模块注入的中文词条；服务端语言表里 0.1.18 已删掉 W*）。</summary>

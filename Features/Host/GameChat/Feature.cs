@@ -132,8 +132,8 @@ namespace ClueDetail.Features.Host.GameChat
             {
                 Name = "say",
                 Aliases = new[] { "s" },
-                Usage = "<昵称|ID> <消息>",
-                Description = "私聊（= /say）",
+                UsageKey = "cmd.say.usage",
+                DescriptionKey = "cmd.say.desc",
                 Channels = ChatChannelMask.Public,
                 HelpPhases = ChatPhaseMask.Lobby | ChatPhaseMask.Trial | ChatPhaseMask.Detective,
                 Swallow = true,
@@ -144,9 +144,9 @@ namespace ClueDetail.Features.Host.GameChat
             {
                 Name = "clue",
                 Aliases = new[] { "c" },
-                Usage = "[条件...]",
-                Description = "搜索线索（= /clue）",
-                ExtraHelp = new[] { "/c help  完整语法（t: p: r: a: id: 等）" },
+                UsageKey = "cmd.clue.usage",
+                DescriptionKey = "cmd.clue.desc",
+                ExtraHelpKeys = new[] { "cmd.clue.extra.1" },
                 Channels = ChatChannelMask.Public,
                 HelpPhases = ChatPhaseMask.Trial,
                 Swallow = true,
@@ -157,8 +157,8 @@ namespace ClueDetail.Features.Host.GameChat
             {
                 Name = "who",
                 Aliases = new[] { "w" },
-                Usage = string.Empty,
-                Description = "玩家 ID 与昵称（= /who）",
+                UsageKey = string.Empty,
+                DescriptionKey = "cmd.who.desc",
                 Channels = ChatChannelMask.Public,
                 HelpPhases = ChatPhaseMask.Any,
                 Swallow = true,
@@ -171,8 +171,8 @@ namespace ClueDetail.Features.Host.GameChat
                 // 不再声明 /h 别名：实机 /h 不接收（被其它模块/原版先处理），
                 // 帮助里也不该再显示一个不可用的名字。
                 Aliases = new string[0],
-                Usage = string.Empty,
-                Description = "这份帮助",
+                UsageKey = string.Empty,
+                DescriptionKey = "cmd.help.desc",
                 Channels = ChatChannelMask.Public,
                 HelpPhases = ChatPhaseMask.Any,
                 // ⚠️ 只报到、不吞：让链上后面的模块（捉迷藏等）继续报各自的帮助。
@@ -184,8 +184,8 @@ namespace ClueDetail.Features.Host.GameChat
             {
                 Name = "fake",
                 Aliases = new[] { "f" },
-                Usage = "[时间] [人物] [房间] [活动]",
-                Description = "线索伪造（黑方秘密终端）",
+                UsageKey = "cmd.fake.usage",
+                DescriptionKey = "cmd.fake.desc",
                 // Public / Device 也认领：在这两处输入 /f 要给一句「只能在黑方秘密终端使用」的提示，
                 // 不能放行成普通聊天/发信机留言（会议阶段会广播出去）。
                 Channels = ChatChannelMask.Public | ChatChannelMask.Device | ChatChannelMask.Secret,
