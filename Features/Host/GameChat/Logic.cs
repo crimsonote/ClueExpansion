@@ -682,15 +682,10 @@ namespace ClueDetail.Features.Host.GameChat
             Reply(room, player, null, lines);
         }
 
-        /// <summary>当前的折行宽度（配置热读，带比例字体的保守余量）。</summary>
-        /// <remarks>
-        /// 配置值按等宽口径书写（CJK=2、ASCII=1），而聊天气泡用 TMP 比例字体，
-        /// 英文与大写字母实际更宽；乘 0.8 留余量，避免折行后仍超出气泡被 TMP 省略。
-        /// </remarks>
+        /// <summary>当前的折行宽度（配置热读）。</summary>
         private static int CurrentWidth()
         {
-            int raw = MaxLineWidth != null ? MaxLineWidth.Value : 50;
-            return global::System.Math.Max(20, (int)(raw * 0.8f));
+            return MaxLineWidth != null ? MaxLineWidth.Value : 50;
         }
 
         /// <summary>
