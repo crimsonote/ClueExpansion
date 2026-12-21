@@ -141,7 +141,9 @@ namespace ClueDetail.Features.Both.LanguageCommand
             catch (Exception ex)
             {
                 global::ClueDetail.Core.Log.Warn($"语言命令执行失败：{ex.Message}");
-                Reply(player, "语言命令执行失败，已写入日志。");
+                Reply(player, LanguageText.T(IdOf(player),
+                    "语言命令执行失败，已写入日志。",
+                    "Language command failed; details were written to the log."));
             }
         }
 
@@ -161,18 +163,25 @@ namespace ClueDetail.Features.Both.LanguageCommand
                 mine = !string.IsNullOrEmpty(roomLang) ? roomLang : HostLanguage();
             }
 
-            Reply(player, $"你的语言：{Describe(mine)}");
-            Reply(player, $"房间语言：{Describe(roomLang)}");
+            string mineText = Describe(mine, id);
+            string roomText = Describe(roomLang, id);
+            Reply(player, LanguageText.T(id, $"你的语言：{mineText}", $"Your language: {mineText}"));
+            Reply(player, LanguageText.T(id, $"房间语言：{roomText}", $"Room language: {roomText}"));
         }
 
         /// <summary><c>/lang &lt;语言&gt;</c>：设置自己的语言（来源 <c>Self</c>）。</summary>
         private static void SetSelf(ServerGamePlayer player, string text)
         {
+            int id = IdOf(player);
             LanguageCodes.Info info = LanguageCodes.Find(text);
             if (info == null)
             {
-                Reply(player, $"不支持的语言：{text}");
-                Reply(player, $"可用：{SupportedCodes()}");
+                Reply(player, LanguageText.T(id,
+                    $"不支持的语言：{text}",
+                    $"Unsupported language: {text}"));
+                Reply(player, LanguageText.T(id,
+                    $"可用：{SupportedCodes()}",
+                    $"Available: {SupportedCodes()}"));
                 return;
             }
 
@@ -182,7 +191,9 @@ namespace ClueDetail.Features.Both.LanguageCommand
             }
 
             LanguageBridge.Set(player.PublicInfo.PlayerId, info.Code, LanguageBridge.SourceSelf);
-            Reply(player, $"已把你的语言设为 {info.Code}（{info.Display}）。");
+            Reply(player, LanguageText.T(id,
+                $"已把你的语言设为 {info.Code}（{info.Display}）。",
+                $"Your language is now {info.Code} ({info.Display})."));
         }
 
         /// <summary><c>/lang set &lt;玩家&gt; &lt;语言&gt;</c>：仅房主，来源 <c>Manual</c>。</summary>
@@ -193,31 +204,42 @@ namespace ClueDetail.Features.Both.LanguageCommand
         /// </remarks>
         private static void SetOther(ServerGameRoom room, ServerGamePlayer player, string[] parts)
         {
+            int id = IdOf(player);
             if (room.Host == null || room.Host.PublicInfo == null
                 || room.Host.PublicInfo.PlayerId != player.PublicInfo.PlayerId)
             {
-                Reply(player, "只有房主可以调整他人的语言。");
+                Reply(player, LanguageText.T(id,
+                    "只有房主可以调整他人的语言。",
+                    "Only the host can change another player's language."));
                 return;
             }
 
             if (parts.Length < 3)
             {
-                Reply(player, "用法：/lang set <玩家> <语言>");
+                Reply(player, LanguageText.T(id,
+                    "用法：/lang set <玩家> <语言>",
+                    "Usage: /lang set <player> <language>"));
                 return;
             }
 
             ServerGamePlayer target = FindTarget(room, parts[1]);
             if (target == null || target.PublicInfo == null)
             {
-                Reply(player, $"未找到玩家：{parts[1]}");
+                Reply(player, LanguageText.T(id,
+                    $"未找到玩家：{parts[1]}",
+                    $"Player not found: {parts[1]}"));
                 return;
             }
 
             LanguageCodes.Info info = LanguageCodes.Find(parts[2]);
             if (info == null)
             {
-                Reply(player, $"不支持的语言：{parts[2]}");
-                Reply(player, $"可用：{SupportedCodes()}");
+                Reply(player, LanguageText.T(id,
+                    $"不支持的语言：{parts[2]}",
+                    $"Unsupported language: {parts[2]}"));
+                Reply(player, LanguageText.T(id,
+                    $"可用：{SupportedCodes()}",
+                    $"Available: {SupportedCodes()}"));
                 return;
             }
 
@@ -227,22 +249,28 @@ namespace ClueDetail.Features.Both.LanguageCommand
             }
 
             LanguageBridge.Set(target.PublicInfo.PlayerId, info.Code, LanguageBridge.SourceManual);
-            Reply(player,
-                $"已把玩家 #{target.PublicInfo.PlayerId} 的语言设为 {info.Code}（{info.Display}）。");
+            Reply(player, LanguageText.T(id,
+                $"已把玩家 #{target.PublicInfo.PlayerId} 的语言设为 {info.Code}（{info.Display}）。",
+                $"Set player #{target.PublicInfo.PlayerId}'s language to {info.Code} ({info.Display})."));
         }
 
         /// <summary>写表前的统一检查：先确保接入，再拒绝只读表。</summary>
         private static bool CanWrite(ServerGamePlayer player)
         {
+            int id = IdOf(player);
             if (!LanguageBridge.Ensure())
             {
-                Reply(player, "共享语言表初始化失败，无法修改。");
+                Reply(player, LanguageText.T(id,
+                    "共享语言表初始化失败，无法修改。",
+                    "The shared language table could not be initialized; nothing was changed."));
                 return false;
             }
 
             if (LanguageBridge.ReadOnly)
             {
-                Reply(player, "共享语言表只读（版本不匹配），无法修改。");
+                Reply(player, LanguageText.T(id,
+                    "共享语言表只读（版本不匹配），无法修改。",
+                    "The shared language table is read-only (version mismatch); nothing was changed."));
                 return false;
             }
 
@@ -252,16 +280,28 @@ namespace ClueDetail.Features.Both.LanguageCommand
         /// <summary>其余子命令：聊天框不处理，提示改用 WebUI 命令。</summary>
         private static void HintWebUi(ServerGamePlayer player, string sub)
         {
-            Reply(player, "聊天框只处理 /lang、/lang <语言>、/lang set。");
-            Reply(player, $"其余请用 WebUI 命令：/lang {sub} ...");
+            int id = IdOf(player);
+            Reply(player, LanguageText.T(id,
+                "聊天框只处理 /lang、/lang <语言>、/lang set。",
+                "Chat handles only /lang, /lang <language>, and /lang set."));
+            Reply(player, LanguageText.T(id,
+                $"其余请用 WebUI 命令：/lang {sub} ...",
+                $"Use the WebUI command for the rest: /lang {sub} ..."));
         }
 
         /// <summary><c>/lang help</c>：三条支持的写法。</summary>
         private static void ReplyHelp(ServerGamePlayer player)
         {
-            Reply(player, "/lang  查看自己的语言与房间语言");
-            Reply(player, "/lang <语言>  设置自己的语言");
-            Reply(player, "/lang set <玩家> <语言>（房主）");
+            int id = IdOf(player);
+            Reply(player, LanguageText.T(id,
+                "/lang  查看自己的语言与房间语言",
+                "/lang  show your language and the room language"));
+            Reply(player, LanguageText.T(id,
+                "/lang <语言>  设置自己的语言",
+                "/lang <language>  set your language"));
+            Reply(player, LanguageText.T(id,
+                "/lang set <玩家> <语言>（房主）",
+                "/lang set <player> <language> (host)"));
         }
 
         /// <summary>按玩家 ID（精确）或昵称（先全等、再包含）找玩家。</summary>
@@ -356,11 +396,11 @@ namespace ClueDetail.Features.Both.LanguageCommand
         }
 
         /// <summary>把语言代码渲染成「代码（显示名）」；未设置或未登记时退化为原文。</summary>
-        private static string Describe(string code)
+        private static string Describe(string code, int id)
         {
             if (string.IsNullOrEmpty(code))
             {
-                return "未设置";
+                return LanguageText.T(id, "未设置", "not set");
             }
 
             LanguageCodes.Info info = LanguageCodes.Find(code);
@@ -407,6 +447,12 @@ namespace ClueDetail.Features.Both.LanguageCommand
             {
                 global::ClueDetail.Core.Log.Warn($"语言命令：回执发送失败（{ex.Message}）。");
             }
+        }
+
+        /// <summary>取回执对象的玩家 id；PublicInfo 缺失时按 0（未知）处理，文案回退英文。</summary>
+        private static int IdOf(ServerGamePlayer player)
+        {
+            return player != null && player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
         }
 
         private static string[] Split(string text)
