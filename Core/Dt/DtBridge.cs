@@ -1,4 +1,4 @@
-﻿﻿﻿﻿using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -7,8 +7,7 @@ using HarmonyLib;
 namespace ClueDetail.Core.Dt
 {
     /// <summary>
-    /// 与 DT_Tools 的**可选**集成：把本模块的配置条目镜像进它的 ConfigFile，
-    /// 使设置照旧出现在 DT 的 CONFIG 页里。
+    /// 与 DT_Tools 的**可选**集成：把本模块的配置条目镜像进它的 CONFIG 页。
     /// </summary>
     /// <remarks>
     /// DT_Tools 是**可选依赖**：不装它，本模块全部功能照常工作，这里只记一行提示。
@@ -16,6 +15,16 @@ namespace ClueDetail.Core.Dt
     /// 权威来源永远是本模块自己的 <c>BepInEx/config/ClueDetail.cfg</c>；
     /// 镜像进 DT 的只是**同一批 ConfigEntry 对象**，所以值只有一份 ——
     /// 从 DT CONFIG 页改，会直接生效并落到本模块的 cfg 里。
+    /// </para>
+    /// <para>
+    /// 两条路径，**同一 modId 只走其中一条**：
+    /// <list type="number">
+    /// <item><b>新路径</b>：DT 提供 <c>DT_Tools.Api.ExternalConfig</c> 时，经
+    /// <c>Register</c> / <c>DeclareTag</c> / <c>Attach</c> 交给 DT 自己登记与镜像
+    /// （见 <see cref="TryMirrorViaExternalApi"/>）。标签位由 DT 从空余位分配，
+    /// 本模块不硬编码位号，也不碰它的内部表。</item>
+    /// <item><b>旧路径</b>：没有该 API 时，反射 DT 的内部结构（见 <see cref="MirrorLegacy"/>）。</item>
+    /// </list>
     /// </para>
     /// <para>
     /// ⚠️ **2026-10-19 用 Cecil 重核过部署版（游戏里是 DT_Tools 2.0.0.6）**，
@@ -40,17 +49,33 @@ namespace ClueDetail.Core.Dt
         private const string CatalogTypeName = "DT_Tools.Core.Attributes.FeatureTagCatalog";
         private const string TagEnumTypeName = "DT_Tools.Core.Attributes.FeatureTag";
 
-        /// <summary>
-        /// 本模块占用的标签位：<c>FeatureTag</c> 是 <c>[Flags]</c>，上游已定义到
-        /// <c>Peripheral = 1 &lt;&lt; 38</c>，<c>1 &lt;&lt; 39</c> 空着。
-        /// </summary>
-        private const ulong OwnTagBit = 1UL << 39;
+        /// <summary>外部配置 API 的入口类型（新路径；取不到时走旧反射路径）。</summary>
+        private const string ExternalConfigTypeName = "DT_Tools.Api.ExternalConfig";
 
-        /// <summary>新标签的键（ASCII，前端按它归类）。</summary>
+        /// <summary>外部模组描述类型（<c>Id</c> / <c>DisplayName</c> / <c>Author</c> / <c>SectionOrder</c>）。</summary>
+        private const string ExternalDescriptorTypeName = "DT_Tools.Api.ExternalModDescriptor";
+
+        /// <summary>
+        /// 旧路径占用的标签位。<c>FeatureTag</c> 是 <c>[Flags]</c> 的 <c>ulong</c>，
+        /// 上游已定义到 <c>Peripheral = 1 &lt;&lt; 38</c>；取次高位 62，与现有位保持距离。
+        /// </summary>
+        /// <remarks>
+        /// 新路径**不使用**这个常量：标签位由 DT 从空余位自动分配，
+        /// 外部模组不得持久化位号（见 docs/外部配置API.md）。
+        /// </remarks>
+        private const ulong OwnTagBit = 1UL << 62;
+
+        /// <summary>本模块在 DT 里的标签键（ASCII，前端按它归类）。</summary>
         public const string OwnTagKey = "ClueDetail";
 
-        /// <summary>新标签的显示名（配置页里的文件夹名）。</summary>
+        /// <summary>本模块的显示名（配置页里的文件夹名）。</summary>
         public const string OwnTagLabel = "线索拓展";
+
+        /// <summary>新路径的标签分组：DT 约定外部模组归入「外部程序」。</summary>
+        private const string OwnTagGroup = "外部程序";
+
+        /// <summary>新路径的标签说明。</summary>
+        private const string OwnTagDescription = "线索拓展的全部设置";
 
         /// <summary>DT_Tools 是否已加载（只探类型，不依赖它的 Awake 是否跑过）。</summary>
         public static bool HasDtTools => AccessTools.TypeByName(EngineTypeName) != null;
@@ -75,7 +100,7 @@ namespace ClueDetail.Core.Dt
         /// </summary>
         /// <remarks>
         /// 必须在**全部 Bind 之后**调用：早一步会镜像进一批残缺条目。
-        /// 逐键检查是否已被占用，撞车就跳过 —— 覆盖上游条目远比"少显示几项"严重。
+        /// 优先走 DT 的外部配置 API；没有该 API 时才退回旧反射路径。
         /// </remarks>
         public static void TryMirror(ConfigFile own, ManualLogSource log)
         {
@@ -84,6 +109,167 @@ namespace ClueDetail.Core.Dt
                 return;
             }
 
+            // 新路径一旦登记 modId 就独占到底，绝不与旧路径同时写同一批条目。
+            if (TryMirrorViaExternalApi(own, log))
+            {
+                return;
+            }
+
+            MirrorLegacy(own, log);
+        }
+
+        /// <summary>
+        /// 走 DT 的官方外部配置 API：<c>DT_Tools.Api.ExternalConfig</c>。
+        /// </summary>
+        /// <returns>
+        /// true = 已由新路径处理（含"已登记但后续失败"的情形），调用方不得再走旧路径；
+        /// false = API 不可用或尚未登记，调用方退回旧反射路径。
+        /// </returns>
+        /// <remarks>
+        /// 全程反射，保持零编译依赖。签名按 docs/外部配置API.md 核对：
+        /// <c>ExternalHandle Register(ExternalModDescriptor)</c>、
+        /// <c>FeatureTag DeclareTag(ExternalHandle, string, string, string, string)</c>、
+        /// <c>bool TryGetTag(string, out FeatureTag)</c>、
+        /// <c>ExternalHandle Attach(ExternalHandle, ConfigFile)</c>。
+        /// 任一必需方法缺失都返回 false，且不写任何东西。
+        /// </remarks>
+        private static bool TryMirrorViaExternalApi(ConfigFile own, ManualLogSource log)
+        {
+            bool registered = false;
+            try
+            {
+                System.Type api = AccessTools.TypeByName(ExternalConfigTypeName);
+                System.Type descriptorType = AccessTools.TypeByName(ExternalDescriptorTypeName);
+                if (api == null || descriptorType == null)
+                {
+                    return false;
+                }
+
+                MethodInfo register = FindExternalMethod(api, "Register", descriptorType);
+                MethodInfo attach = FindExternalMethod(api, "Attach", null, typeof(ConfigFile));
+                MethodInfo declareTag = FindExternalMethod(api, "DeclareTag",
+                    null, typeof(string), typeof(string), typeof(string), typeof(string));
+                MethodInfo tryGetTag = FindExternalMethod(api, "TryGetTag", typeof(string), null);
+                if (register == null || attach == null || (declareTag == null && tryGetTag == null))
+                {
+                    return false;
+                }
+
+                object descriptor = System.Activator.CreateInstance(descriptorType);
+                SetMember(descriptorType, descriptor, "Id", OwnTagKey);
+                SetMember(descriptorType, descriptor, "DisplayName", OwnTagLabel);
+                SetMember(descriptorType, descriptor, "Author", string.Empty);
+
+                object handle = register.Invoke(null, new[] { descriptor });
+                if (handle == null)
+                {
+                    log.LogWarning("[ClueDetail] DT 外部配置 API 未返回句柄，回退旧反射路径。");
+                    return false;
+                }
+
+                // 到这里 modId 已登记：后面无论成败都不再走旧路径（同一 modId 不得两条路径）。
+                registered = true;
+
+                object tag = declareTag?.Invoke(null,
+                    new[] { handle, OwnTagKey, OwnTagGroup, OwnTagLabel, OwnTagDescription });
+                if (IsNoTag(tag) && tryGetTag != null)
+                {
+                    object[] args = { OwnTagKey, null };
+                    if ((bool)tryGetTag.Invoke(null, args))
+                    {
+                        tag = args[1];
+                    }
+                }
+
+                if (IsNoTag(tag))
+                {
+                    log.LogWarning("[ClueDetail] DT 外部配置 API 没有给出「线索拓展」标签位，配置段会归入默认分组。");
+                }
+                else
+                {
+                    log.LogInfo($"[ClueDetail] 已通过 DT 外部配置 API 登记标签「{OwnTagLabel}」（{OwnTagKey}）。");
+                }
+
+                attach.Invoke(null, new[] { handle, own });
+                log.LogInfo("[ClueDetail] 已通过 DT 外部配置 API 接入 CONFIG 页（条目由 DT 镜像，不再反射其内部表）。");
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                log.LogWarning($"[ClueDetail] DT 外部配置 API 调用失败（{ex.GetType().Name}: {ex.Message}）；" +
+                               (registered ? "模组已登记，不再回退旧路径。" : "回退旧反射路径。"));
+                return registered;
+            }
+        }
+
+        /// <summary>
+        /// 在外部 API 类型上按名字与参数形状找静态方法。
+        /// </summary>
+        /// <remarks>
+        /// 参数类型传 null 表示该位不校验（<c>out FeatureTag</c> 是 byref，调用方无法在编译期给出确切类型）。
+        /// 只认 public static，避免误取实例方法或重载。
+        /// </remarks>
+        private static MethodInfo FindExternalMethod(System.Type type, string name, params System.Type[] parameterTypes)
+        {
+            foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (method.Name != name)
+                {
+                    continue;
+                }
+
+                ParameterInfo[] parameters = method.GetParameters();
+                if (parameters.Length != parameterTypes.Length)
+                {
+                    continue;
+                }
+
+                bool match = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (parameterTypes[i] != null && parameters[i].ParameterType != parameterTypes[i])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    return method;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary><c>FeatureTag</c> 的 0 值（<c>None</c>）表示没拿到标签位。</summary>
+        private static bool IsNoTag(object tag)
+        {
+            if (tag == null)
+            {
+                return true;
+            }
+
+            try
+            {
+                return System.Convert.ToUInt64(tag) == 0UL;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 旧路径：把本模块的条目直接注入 DT 的 <see cref="ConfigFile"/> 条目表。
+        /// </summary>
+        /// <remarks>
+        /// DT 没有外部配置 API 时完全按原逻辑：逐键检查是否已被占用，撞车就跳过 ——
+        /// 覆盖上游条目远比"少显示几项"严重。
+        /// </remarks>
+        private static void MirrorLegacy(ConfigFile own, ManualLogSource log)
+        {
             ConfigFile dtConfig = TryGetDtConfig();
             if (dtConfig == null)
             {
@@ -122,7 +308,7 @@ namespace ClueDetail.Core.Dt
         }
 
         /// <summary>
-        /// 往 DT 的标签体系里**追加一个「线索拓展」标签**，并把本模块的配置段都挂上去。
+        /// 旧路径专用：往 DT 的标签体系里**追加一个「线索拓展」标签**，并把本模块的配置段都挂上去。
         /// </summary>
         /// <remarks>
         /// <para>
