@@ -56,6 +56,15 @@ namespace ClueDetail.Features.Client.ClueRender
         /// </remarks>
         public static ConfigEntry<bool> HostPreviewFromMirror { get; private set; }
 
+        /// <summary>
+        /// 命题卡片是否显示详细活动。
+        /// </summary>
+        /// <remarks>
+        /// 默认 false：任意命题（<c>ClueManager.Clue.IsStatement</c>）都不附加设备活动文本，
+        /// 让命题保持原版句式；普通线索不受影响。
+        /// </remarks>
+        public static ConfigEntry<bool> ShowStatementActivity { get; private set; }
+
         public static void Bind(ConfigFile config, string section)
         {
             SelfCapture.Enabled = config.Bind(
@@ -92,6 +101,13 @@ namespace ClueDetail.Features.Client.ClueRender
                 "0.2.0 的 DeviceBase.GetClues 对房主直接返回服务端 ClueList 真值，而时间/身份污染\n" +
                 "只在 HostPeerSession.Send 的出站副本上改写 ⇒ 房主预览会看到真实时刻与真实身份。\n" +
                 "true = 房主也读镜像（与远端一致：时间冻结、除自己外显示占位符）；false = 原版真值。");
+
+            ShowStatementActivity = config.Bind(
+                section,
+                "ShowStatementActivity",
+                false,
+                "命题卡片是否显示详细活动（设备动作）。\n" +
+                "默认 false：任意命题都不附加活动文本，保持原版句式；普通线索不受影响。");
         }
     }
 }

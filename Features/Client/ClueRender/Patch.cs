@@ -16,6 +16,8 @@ namespace ClueDetail.Features.Client.ClueRender
             private static void Postfix(ClueManager.Clue clue, ref string __result)
             {
                 if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (clue != null && clue.IsStatement && ClueRenderFeature.ShowStatementActivity?.Value != true)
+                    return;
                 if (clue != null && ClueWhat.TryDecorate(__result, clue, out string decorated))
                 {
                     __result = decorated;
@@ -30,6 +32,8 @@ namespace ClueDetail.Features.Client.ClueRender
             private static void Postfix(ClueManager.Clue clue, ref string __result)
             {
                 if (!FeatureLoader.Enabled<ClueRenderFeature>()) return;
+                if (clue != null && clue.IsStatement && ClueRenderFeature.ShowStatementActivity?.Value != true)
+                    return;
                 if (clue != null && ClueWhat.TryDecorate(__result, clue, out string decorated))
                 {
                     __result = decorated;
