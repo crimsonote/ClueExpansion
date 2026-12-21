@@ -23,7 +23,8 @@ namespace ClueDetail.Core.Language
     /// 配置目录在后（所以用户的文件最后生效）。自定义文件靠 <c>language</c> 字段归类。</item>
     /// </list>
     /// <para>
-    /// <b>回退</b>：请求的语言 → 英文 → 中文 → <c>[missing:键]</c>。占位符用
+    /// <b>回退</b>：请求的语言 → 基础语言（<c>zh-TW → zh</c>）→ 中文（源文）→ 英文 →
+    /// <c>[missing:键]</c>。中文是原文，所以排在英文之前。占位符用
     /// <see cref="string.Format(IFormatProvider, string, object[])"/>（<c>{0}</c>、<c>{1}</c>…），
     /// 富文本标签（如 <c>&lt;color&gt;</c>）原样保留、不转义。
     /// </para>
@@ -48,6 +49,7 @@ namespace ClueDetail.Core.Language
 
         /// <summary>
         /// 内置最小表。**只放最基本、丢了就没法看的文案**；完整词条在 lang\*.json。
+        /// 每个键都必须有中文条目：中文是源文，也是回退链的最终兜底之一。
         /// </summary>
         private static readonly Dictionary<string, Dictionary<string, string>> BuiltIn =
             new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
@@ -91,16 +93,7 @@ namespace ClueDetail.Core.Language
             EnsureLoaded();
 
             string code = LanguageCodes.Normalize(lang);
-            string text = Lookup(code, key);
-            if (text == null)
-            {
-                text = Lookup("en", key);
-            }
-
-            if (text == null)
-            {
-                text = Lookup("zh", key);
-            }
+            string text = ResolveText(code, key);
 
             if (text == null)
             {
@@ -117,7 +110,7 @@ namespace ClueDetail.Core.Language
         }
 
         /// <summary>
-        /// 按玩家语言尝试取一条词条（同样的回退：请求语言 → 英文 → 中文），
+        /// 按玩家语言尝试取一条词条（同样的回退：请求语言 → 基础语言 → 中文 → 英文），
         /// 取不到返回 false 而不生成 <c>[missing:]</c> 占位。供「有就用自己的、没有就用游戏词条」的场景使用。
         /// </summary>
         public static bool TryGet(int playerId, string key, out string text)
@@ -137,7 +130,7 @@ namespace ClueDetail.Core.Language
             EnsureLoaded();
 
             string code = LanguageCodes.Normalize(lang);
-            text = Lookup(code, key) ?? Lookup("en", key) ?? Lookup("zh", key);
+            text = ResolveText(code, key);
             return !string.IsNullOrEmpty(text);
         }
 
@@ -343,6 +336,34 @@ namespace ClueDetail.Core.Language
         }
 
         // ══════════════════ 查询 ══════════════════
+
+        /// <summary>
+        /// 统一的回退链：请求语言 → 基础语言 → 中文（源文）→ 英文。
+        /// </summary>
+        /// <remarks>
+        /// 中文是源文，所以排在英文之前：没有对应语言文件、或该语言缺这条时，
+        /// 中文比英文更接近原意。基础语言只去掉地区/文字子标签（<c>zh-TW → zh</c>），
+        /// 让繁中在缺条目时至少落到简中，而不是直接跳到英文。
+        /// </remarks>
+        private static string ResolveText(string code, string key)
+        {
+            return Lookup(code, key)
+                   ?? Lookup(BaseOf(code), key)
+                   ?? Lookup("zh", key)
+                   ?? Lookup("en", key);
+        }
+
+        /// <summary>去掉地区/文字子标签；没有子标签（或为空）时返回 null。</summary>
+        private static string BaseOf(string code)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                return null;
+            }
+
+            int dash = code.IndexOf('-');
+            return dash > 0 ? code.Substring(0, dash) : null;
+        }
 
         private static string Lookup(string code, string key)
         {
