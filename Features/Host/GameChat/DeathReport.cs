@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using HarmonyLib;
 using Protocol;
 using ServerAreaManager = Server.Game.AreaManager;
@@ -58,14 +59,14 @@ namespace ClueDetail.Features.Host.GameChat
             string hint = null;
             if (type != EDeathType.Murder)
             {
-                cause = "其他";
+                cause = "death.cause.other";
             }
             else
             {
                 // 只有 DTTrap 等真正的机关在 OnDead 前写提示；普通刀杀、黑自己的
                 // Q 处决都不写，按刀伤处理。绝不从 DeathPond* 等藏尸字段推死因。
                 hint = DeathCauseHint.Consume(pid);
-                cause = hint ?? "刀伤";
+                cause = hint ?? "death.cause.knife";
             }
 
             DeathCauses[pid] = cause;
@@ -107,8 +108,13 @@ namespace ClueDetail.Features.Host.GameChat
                 string cause;
                 if (!DeathCauses.TryGetValue(corpse.ID, out cause))
                 {
-                    cause = "其他";
+                    cause = "death.cause.other";
                 }
+
+                // 旧数据/第三方提示可能是原文而不是键：只有我们登记的键才翻译。
+                string causeText = cause.StartsWith("death.cause", global::System.StringComparison.Ordinal)
+                    ? LanguageText.T(viewer, cause)
+                    : cause;
 
                 int time;
                 int timeEnd;
@@ -117,13 +123,13 @@ namespace ClueDetail.Features.Host.GameChat
                     ? ClockOf(time) + " ~ " + ClockOf(timeEnd)
                     : ClockOf(time);
 
-                string roomName = "未知房间";
+                string roomName = LanguageText.T(viewer, "death.roomUnknown");
                 try
                 {
                     var area = ServerAreaManager.Instance.GetArea(corpse.DeadPos);
                     if (area != null && area.Data != null)
                     {
-                        roomName = RoomNameOf(area.Data.DataId);
+                        roomName = RoomNameOf(area.Data.DataId, viewer);
                     }
                 }
                 catch
@@ -145,12 +151,15 @@ namespace ClueDetail.Features.Host.GameChat
                 if (AutoReportedFoundLocationEnabled && IsAutoReported(room, corpse))
                 {
                     // 发现位置 = 原版尸体档案口径：RoomId = GetArea(DeviceInfo.Pos)（0.2.3 :319）。
-                    string foundRoom = RoomNameAt(corpse.DeviceInfo?.Pos, "未知位置");
-                    lines.Add($"{name}在{when}死于{cause}，被发现于{foundRoom}。");
+                    string foundRoom = RoomNameAt(
+                        corpse.DeviceInfo?.Pos,
+                        LanguageText.T(viewer, "death.locationUnknown"),
+                        viewer);
+                    lines.Add(LanguageText.T(viewer, "death.line.found", name, when, causeText, foundRoom));
                     continue;
                 }
 
-                lines.Add($"{name}在{when}于{roomName}死于{cause}。");
+                lines.Add(LanguageText.T(viewer, "death.line", name, when, roomName, causeText));
             }
 
             return lines;
@@ -173,7 +182,7 @@ namespace ClueDetail.Features.Host.GameChat
         }
 
         /// <summary>把一个坐标反查成房间名；越界/取不到时用 fallback。</summary>
-        private static string RoomNameAt(PosInfo pos, string fallback)
+        private static string RoomNameAt(PosInfo pos, string fallback, int viewerId)
         {
             if (pos == null)
             {
@@ -185,7 +194,7 @@ namespace ClueDetail.Features.Host.GameChat
                 var area = ServerAreaManager.Instance.GetArea(pos);
                 if (area != null && area.Data != null)
                 {
-                    return RoomNameOf(area.Data.DataId);
+                    return RoomNameOf(area.Data.DataId, viewerId);
                 }
             }
             catch

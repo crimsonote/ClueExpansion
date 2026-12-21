@@ -195,7 +195,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 victim.DeathPondPos = new PosInfo { X = edge.NearestX, Y = edge.NearestY };
                 victim.DeathPondStageId = stage.ID;
                 victim.DeathPondSplashBit = 1 << (int)edge.Edge;
-                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "溺水");
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.drown");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Pond, victim);
             });
@@ -249,7 +249,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 DTTrapReplay.PrepareDeath(victim, killer);
 
                 victim.DeathOccultStageId = stage.ID;
-                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "魔法");
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.magic");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Occult, victim);
                 MissionBridge.ArmSummonCandles();
@@ -305,7 +305,7 @@ namespace ClueDetail.Features.Host.DTTrap
                 DTTrapReplay.PrepareDeath(victim, killer);
 
                 victim.DeathWarp = hide;
-                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "黑洞");
+                global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.blackhole");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Warp, victim);
             });

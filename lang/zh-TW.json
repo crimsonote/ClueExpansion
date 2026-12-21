@@ -139,6 +139,20 @@
     "fake.sessionExpired": "錄入工作階段已逾時，已取消。",
     "fake.surviveOnly": "線索偽造只能在生存階段使用。",
     "fake.tooManyArgs": "參數過多（最多 4 個：時間 人物 房間 活動）。",
-    "fake.written": "虛假線索[{0}，{1}於{2}{3}]已錄入。剩餘可錄入次數 {4}。"
+    "fake.written": "虛假線索[{0}，{1}於{2}{3}]已錄入。剩餘可錄入次數 {4}。",
+    "who.someone": "某人",
+    "report.clues.all": "【你的線索】共 {0} 條（你已死亡/旁觀：全部線索）",
+    "report.clues.window": "【你的線索】{0} ~ {1} 共 {2} 條",
+    "report.clues.none": "（這個時段沒有你搜集到的線索）",
+    "report.fakeHint": "【偽造提示】你所搜集到的全部線索中，有 {0} 條可能為偽造",
+    "death.cause.knife": "刀傷",
+    "death.cause.other": "其他",
+    "death.cause.drown": "溺斃",
+    "death.cause.magic": "魔法",
+    "death.cause.blackhole": "黑洞",
+    "death.roomUnknown": "未知房間",
+    "death.locationUnknown": "未知位置",
+    "death.line": "{0}在{1}於{2}死於{3}。",
+    "death.line.found": "{0}在{1}死於{2}，被發現於{3}。"
   }
 }

@@ -97,10 +97,11 @@ namespace ClueDetail.Features.Host.GameChat
             string query = seesAll ? string.Empty : $"t:{from}-{to}";
             List<ClueRow> rows = Search(player, query);
 
+            int pid = player.PublicInfo != null ? player.PublicInfo.PlayerId : 0;
             var lines = new List<string>();
             lines.Add(seesAll
-                ? $"【你的线索】共 {rows.Count} 条（你已死亡/旁观：全部线索）"
-                : $"【你的线索】{ClockOf(from)} ~ {ClockOf(to)} 共 {rows.Count} 条");
+                ? LanguageText.T(pid, "report.clues.all", rows.Count)
+                : LanguageText.T(pid, "report.clues.window", ClockOf(from), ClockOf(to), rows.Count));
 
             for (int i = 0; i < rows.Count; i++)
             {
@@ -109,7 +110,7 @@ namespace ClueDetail.Features.Host.GameChat
 
             if (rows.Count == 0)
             {
-                lines.Add("（这个时段没有你搜集到的线索）");
+                lines.Add(LanguageText.T(pid, "report.clues.none"));
             }
 
             // ⚠️ 先线索（用户口径 2026-10-20）。
@@ -134,7 +135,7 @@ namespace ClueDetail.Features.Host.GameChat
                 {
                     Reply(room, player, null, new List<string>
                     {
-                        $"【伪造提示】你所搜集到的全部线索中，有 {fake} 条可能为伪造",
+                        LanguageText.T(pid, "report.fakeHint", fake),
                     });
                 }
             }

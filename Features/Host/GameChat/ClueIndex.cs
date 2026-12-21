@@ -158,13 +158,13 @@ namespace ClueDetail.Features.Host.GameChat
         private static string Render(ClueRow row, int viewerId)
         {
             string who = WhoOf(row.PlayerId, row.RealOwner, viewerId);
-            string room = RoomNameOf(row.RoomId);
+            string room = RoomNameOf(row.RoomId, viewerId);
             string act = ActOf(row.PlayerId, row.What, row.Breaker, row.DeviceId, viewerId);
             string when = ClockOf(row.Time);
 
             // 与官方文本消息同句式：`{谁}在{时间}于{房间}{动作}`；
             // 销毁线索多一段「{设备}处」（官方只到房间，这是 /clue 的增强）。
-            if (IsDestroyRow(row) && TryDeviceName(row.DeviceId, out string dev))
+            if (IsDestroyRow(row) && TryDeviceName(row.DeviceId, viewerId, out string dev))
             {
                 return LanguageText.T(viewerId, "clue.row.destroyed", who, when, room, dev, act);
             }
@@ -190,18 +190,18 @@ namespace ClueDetail.Features.Host.GameChat
                     return NameOf(realOwner);
                 }
 
-                return playerId != realOwner ? DisplayOf(playerId) : Managers.GetText("WhoSomeone");
+                return playerId != realOwner ? DisplayOf(playerId, viewerId) : GameText.WhoSomeone(viewerId);
             }
 
-            return DisplayOf(playerId);
+            return DisplayOf(playerId, viewerId);
         }
 
         /// <summary>纯展示层：按 PlayerId 给出「黑幕 / 黑 / 昵称 / 某人」。</summary>
-        private static string DisplayOf(int playerId)
+        private static string DisplayOf(int playerId, int viewerId)
         {
             if (playerId == 0)
             {
-                return Managers.GetText("WhoSomeone");     // 兼容旧数据（真值仍写着 0）
+                return GameText.WhoSomeone(viewerId);       // 兼容旧数据（真值仍写着 0）
             }
 
             if (ClueIds.IsRoleClue(playerId))
@@ -209,7 +209,7 @@ namespace ClueDetail.Features.Host.GameChat
                 // 11037 / 11038 是原版角色线索，客户端 UI 一律显示「某人」
                 //（UI_ClueSubItem.GetWhoText :125137 → WhoSomeone；Language 表只有 Who / WhoMe / WhoSomeone，
                 // 没有 WhoMastermind / WhoBlack —— 用它们会 GetText 返回键名并报错，实机截图里出现过「WhoMastermind在…」）。
-                return Managers.GetText("WhoSomeone");
+                return GameText.WhoSomeone(viewerId);
             }
 
             return NameOf(playerId);
@@ -256,20 +256,20 @@ namespace ClueDetail.Features.Host.GameChat
             // 必须排在角色分支之前，否则会显示「切断了电力 / 销毁了证据」。
             if (Define.IsRoleClueId(playerId) && what == (int)EWhatType.WChat)
             {
-                return ClueDetail.Features.Host.ClueFake.ClueFakeLogic.WhatNameOf(EWhatType.WChat);
+                return ClueDetail.Features.Host.ClueFake.ClueFakeLogic.WhatNameOf(EWhatType.WChat, viewerId);
             }
 
             if (playerId == ClueIds.SabotageId)
             {
-                return Managers.GetText(ClueIds.WhatCutPowerKey);
+                return GameText.Key(ClueIds.WhatCutPowerKey, viewerId);
             }
 
             if (Define.IsDestroyEvidenceClue(new PropositionInfo { PlayerId = playerId }))
             {
-                return Managers.GetText(Define.WHAT_DESTROY_EVIDENCE);
+                return GameText.Key(Define.WHAT_DESTROY_EVIDENCE, viewerId);
             }
 
-            return what == 0 ? string.Empty : WhatNameOf(what);
+            return WhatNameOf(what, viewerId);
         }
 
         private static bool IsDestroyRow(ClueRow row)
@@ -295,7 +295,7 @@ namespace ClueDetail.Features.Host.GameChat
             return what;
         }
 
-        private static bool TryDeviceName(int deviceId, out string name)
+        private static bool TryDeviceName(int deviceId, int viewerId, out string name)
         {
             name = null;
             EWhatType dev = ClueDetail.Core.ActivityMap.WhatOfDevice(deviceId);
@@ -304,7 +304,7 @@ namespace ClueDetail.Features.Host.GameChat
                 return false;
             }
 
-            string text = Managers.GetText(dev.ToString());
+            string text = GameText.What((int)dev, viewerId);
             if (string.IsNullOrEmpty(text) || text == dev.ToString())
             {
                 return false;       // 缺词条 ⇒ 不拼英文 key
@@ -693,7 +693,7 @@ namespace ClueDetail.Features.Host.GameChat
                             break;
                         case 'r':
                         case 'R':
-                            probe = RoomNameOf(row.RoomId);
+                            probe = RoomNameOf(row.RoomId, viewerId);
                             break;
                         case 'a':
                         case 'A':

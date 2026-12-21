@@ -139,6 +139,20 @@
     "fake.sessionExpired": "The entry session timed out and was cancelled.",
     "fake.surviveOnly": "Clue forging works only during the survival phase.",
     "fake.tooManyArgs": "Too many arguments (at most 4: time person room activity).",
-    "fake.written": "Fake clue [{0}, {1} at {2}: {3}] recorded. Remaining uses: {4}."
+    "fake.written": "Fake clue [{0}, {1} at {2}: {3}] recorded. Remaining uses: {4}.",
+    "who.someone": "someone",
+    "report.clues.all": "[Your clues] {0} total (you are dead/spectating: all clues)",
+    "report.clues.window": "[Your clues] {2} from {0} to {1}",
+    "report.clues.none": "(no clues collected in this period)",
+    "report.fakeHint": "[Fake hint] {0} of the clues you collected may be forged",
+    "death.cause.knife": "stab wound",
+    "death.cause.other": "other",
+    "death.cause.drown": "drowned",
+    "death.cause.magic": "magic",
+    "death.cause.blackhole": "black hole",
+    "death.roomUnknown": "unknown room",
+    "death.locationUnknown": "unknown location",
+    "death.line": "{0} died at {1} in {2} from {3}.",
+    "death.line.found": "{0} died at {1} from {2}; found in {3}."
   }
 }

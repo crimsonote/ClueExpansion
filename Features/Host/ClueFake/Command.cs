@@ -598,7 +598,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 ShortClockOf(writeTime),
                 ClueFakeLogic.PersonNameOf(room, session.PersonId),
                 ClueFakeLogic.RoomNameOf(session.RoomId),
-                ClueFakeLogic.WhatNameOf((EWhatType)session.What),
+                ClueFakeLogic.WhatNameOf((EWhatType)session.What, lang),
                 ClueFakeLogic.RemainingText(room, player));
 
             Reply(room, player, deviceId, ChatChannelMask.Secret, message);
@@ -705,7 +705,7 @@ namespace ClueDetail.Features.Host.ClueFake
 
                 case ClueFakeState.Step.Activity:
                     lines.Add(LanguageText.T(lang, "fake.prompt.activity.1"));
-                    lines.AddRange(ActivityOptions(session.RoomId));
+                    lines.AddRange(ActivityOptions(session.RoomId, lang));
                     lines.Add(LanguageText.T(lang, "fake.prompt.activity.2"));
                     lines.Add(LanguageText.T(lang, "fake.prompt.activity.3"));
                     break;
@@ -751,13 +751,13 @@ namespace ClueDetail.Features.Host.ClueFake
             return PackThree(list);
         }
 
-        private static IEnumerable<string> ActivityOptions(int roomId)
+        private static IEnumerable<string> ActivityOptions(int roomId, int lang)
         {
             List<EWhatType> options = ClueFakeLogic.ActivitiesOfRoom(roomId);
             var list = new List<string>();
             for (int i = 0; i < options.Count; i++)
             {
-                list.Add("#" + (i + 1) + " " + ClueFakeLogic.WhatNameOf(options[i]));
+                list.Add("#" + (i + 1) + " " + ClueFakeLogic.WhatNameOf(options[i], lang));
             }
 
             return PackThree(list);

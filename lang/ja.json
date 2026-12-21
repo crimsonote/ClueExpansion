@@ -139,6 +139,20 @@
     "fake.sessionExpired": "入力セッションがタイムアウトしたためキャンセルしました。",
     "fake.surviveOnly": "手がかり偽造は生存フェーズでのみ使えます。",
     "fake.tooManyArgs": "引数が多すぎます（最大 4 個：時間 人物 ルーム アクティビティ）。",
-    "fake.written": "偽の手がかり[{0}、{1} に {2} {3}]を記録しました。残り {4} 回。"
+    "fake.written": "偽の手がかり[{0}、{1} に {2} {3}]を記録しました。残り {4} 回。",
+    "who.someone": "誰か",
+    "report.clues.all": "【あなたの手がかり】全 {0} 件（死亡/観戦中：すべての手がかり）",
+    "report.clues.window": "【あなたの手がかり】{0} ~ {1} 全 {2} 件",
+    "report.clues.none": "（この時間帯に集めた手がかりはありません）",
+    "report.fakeHint": "【偽造の可能性】集めた手がかりのうち {0} 件が偽造かもしれません",
+    "death.cause.knife": "刺し傷",
+    "death.cause.other": "その他",
+    "death.cause.drown": "溺死",
+    "death.cause.magic": "魔法",
+    "death.cause.blackhole": "ブラックホール",
+    "death.roomUnknown": "不明な部屋",
+    "death.locationUnknown": "不明な場所",
+    "death.line": "{0}は{1}に{2}で{3}により死亡しました。",
+    "death.line.found": "{0}は{1}に{2}で死亡し、{3}で発見されました。"
   }
 }

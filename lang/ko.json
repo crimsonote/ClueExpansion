@@ -139,6 +139,20 @@
     "fake.sessionExpired": "입력 세션이 시간 초과되어 취소되었습니다.",
     "fake.surviveOnly": "단서 위조는 생존 단계에서만 사용할 수 있습니다.",
     "fake.tooManyArgs": "인자가 너무 많습니다 (최대 4개: 시간 인물 방 활동).",
-    "fake.written": "가짜 단서 [{0}, {1} {2} {3}] 입력 완료. 남은 횟수 {4}."
+    "fake.written": "가짜 단서 [{0}, {1} {2} {3}] 입력 완료. 남은 횟수 {4}.",
+    "who.someone": "누군가",
+    "report.clues.all": "[내 단서] 총 {0}개 (사망/관전: 모든 단서)",
+    "report.clues.window": "[내 단서] {0} ~ {1} 총 {2}개",
+    "report.clues.none": "(이 시간대에 수집한 단서가 없습니다)",
+    "report.fakeHint": "[위조 안내] 수집한 모든 단서 중 {0}개가 위조일 수 있습니다",
+    "death.cause.knife": "칼에 찔림",
+    "death.cause.other": "기타",
+    "death.cause.drown": "익사",
+    "death.cause.magic": "마법",
+    "death.cause.blackhole": "블랙홀",
+    "death.roomUnknown": "알 수 없는 방",
+    "death.locationUnknown": "알 수 없는 위치",
+    "death.line": "{0} 님이 {1}에 {2}에서 {3}(으)로 사망했습니다.",
+    "death.line.found": "{0} 님이 {1}에 {2}(으)로 사망했으며 {3}에서 발견되었습니다."
   }
 }

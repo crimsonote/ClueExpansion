@@ -139,6 +139,20 @@
     "fake.sessionExpired": "录入会话已超时，已取消。",
     "fake.surviveOnly": "线索伪造只能在生存阶段使用。",
     "fake.tooManyArgs": "参数过多（最多 4 个：时间 人物 房间 活动）。",
-    "fake.written": "虚假线索[{0}，{1}于{2}{3}]已录入。剩余可录入次数 {4}。"
+    "fake.written": "虚假线索[{0}，{1}于{2}{3}]已录入。剩余可录入次数 {4}。",
+    "who.someone": "某人",
+    "report.clues.all": "【你的线索】共 {0} 条（你已死亡/旁观：全部线索）",
+    "report.clues.window": "【你的线索】{0} ~ {1} 共 {2} 条",
+    "report.clues.none": "（这个时段没有你搜集到的线索）",
+    "report.fakeHint": "【伪造提示】你所搜集到的全部线索中，有 {0} 条可能为伪造",
+    "death.cause.knife": "刀伤",
+    "death.cause.other": "其他",
+    "death.cause.drown": "溺水",
+    "death.cause.magic": "魔法",
+    "death.cause.blackhole": "黑洞",
+    "death.roomUnknown": "未知房间",
+    "death.locationUnknown": "未知位置",
+    "death.line": "{0}在{1}于{2}死于{3}。",
+    "death.line.found": "{0}在{1}死于{2}，被发现于{3}。"
   }
 }

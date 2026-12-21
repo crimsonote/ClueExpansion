@@ -139,6 +139,20 @@
     "fake.sessionExpired": "La session de saisie a expiré et a été annulée.",
     "fake.surviveOnly": "La falsification d'indices ne fonctionne qu'en phase de survie.",
     "fake.tooManyArgs": "Trop d'arguments (max 4 : heure personne salle activité).",
-    "fake.written": "Faux indice [{0}, {1} à {2} : {3}] enregistré. Utilisations restantes : {4}."
+    "fake.written": "Faux indice [{0}, {1} à {2} : {3}] enregistré. Utilisations restantes : {4}.",
+    "who.someone": "quelqu'un",
+    "report.clues.all": "[Vos indices] {0} au total (mort/observateur : tous les indices)",
+    "report.clues.window": "[Vos indices] {2} de {0} à {1}",
+    "report.clues.none": "(aucun indice collecté sur cette période)",
+    "report.fakeHint": "[Indice de faux] {0} des indices collectés peuvent être faux",
+    "death.cause.knife": "blessure par arme blanche",
+    "death.cause.other": "autre",
+    "death.cause.drown": "noyade",
+    "death.cause.magic": "magie",
+    "death.cause.blackhole": "trou noir",
+    "death.roomUnknown": "salle inconnue",
+    "death.locationUnknown": "emplacement inconnu",
+    "death.line": "{0} est mort à {1} dans {2} de {3}.",
+    "death.line.found": "{0} est mort à {1} de {2} ; découvert dans {3}."
   }
 }

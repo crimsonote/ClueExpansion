@@ -497,7 +497,7 @@ namespace ClueDetail.Features.Host.ClueFake
 
             for (int i = 0; i < options.Count; i++)
             {
-                if (WhatNameOf(options[i]).Equals(s, global::System.StringComparison.OrdinalIgnoreCase))
+                if (WhatNameOf(options[i], langId).Equals(s, global::System.StringComparison.OrdinalIgnoreCase))
                 {
                     what = options[i];
                     return true;
@@ -853,34 +853,10 @@ namespace ClueDetail.Features.Host.ClueFake
             return LanguageText.T("clue.roomFallback", roomId);
         }
 
-        /// <summary>活动显示名（优先本模块注入的中文词条；服务端语言表里 0.1.18 已删掉 W*）。</summary>
-        internal static string WhatNameOf(EWhatType what)
+        /// <summary>活动显示名：按玩家语言取（<see cref="GameText"/>），不再写死中文列。</summary>
+        internal static string WhatNameOf(EWhatType what, int langId)
         {
-            string key = what.ToString();
-
-            // 0.1.18 把 49 条 W* 词条从语言表整体删了（客户端靠 Localization.Ensure 注入，
-            // 服务端没有注入），所以服务端的 Managers.GetText 取不到中文 —— 先查自带表。
-            Dictionary<string, string> entry;
-            if (LocalizationData.Entries != null
-                && LocalizationData.Entries.TryGetValue(key, out entry)
-                && entry != null)
-            {
-                string chs;
-                if (entry.TryGetValue("CHS", out chs) && !string.IsNullOrEmpty(chs))
-                {
-                    return chs;
-                }
-            }
-
-            try
-            {
-                string text = Managers.GetText(key);
-                return string.IsNullOrEmpty(text) || text == key ? key : text;
-            }
-            catch
-            {
-                return key;
-            }
+            return GameText.What((int)what, langId);
         }
 
         /// <summary>人物显示名（昵称，找不到退回 #id）。</summary>

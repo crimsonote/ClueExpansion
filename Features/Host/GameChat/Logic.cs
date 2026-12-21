@@ -937,8 +937,14 @@ namespace ClueDetail.Features.Host.GameChat
 
         // ══════════════════ 本地化 ══════════════════
 
-        /// <summary>房间显示名（与客户端线索行同一套：RoomDic → ERoomType 名 → GetText）。</summary>
-        private static string RoomNameOf(int roomId)
+        /// <summary>
+        /// 房间显示名（与客户端线索行同一套：RoomDic → ERoomType 名 → GetText）。
+        /// </summary>
+        /// <remarks>
+        /// 第一阶段仍用 <c>Managers.GetText</c>（房主语言）；<paramref name="viewerId"/> 只用于
+        /// 兜底文案与第二阶段的房间名表。
+        /// </remarks>
+        private static string RoomNameOf(int roomId, int viewerId)
         {
             try
             {
@@ -954,22 +960,13 @@ namespace ClueDetail.Features.Host.GameChat
                 // 取不到就退回房间号
             }
 
-            return LanguageText.T("clue.roomFallback", roomId);
+            return LanguageText.T(viewerId, "clue.roomFallback", roomId);
         }
 
-        /// <summary>活动显示名（与客户端同一套：<c>GetText(what.ToString())</c>）。</summary>
-        private static string WhatNameOf(int what)
+        /// <summary>活动显示名：按查看者语言取（<see cref="GameText"/>），不再直接用房主语言的词条表。</summary>
+        private static string WhatNameOf(int what, int viewerId)
         {
-            string key = ((EWhatType)what).ToString();
-            try
-            {
-                string text = Managers.GetText(key);
-                return string.IsNullOrEmpty(text) || text == key ? key : text;
-            }
-            catch
-            {
-                return key;
-            }
+            return GameText.What(what, viewerId);
         }
 
         /// <summary>游戏内时钟（与 <c>Util.FormatTimeSentence</c> 同口径：1 小时 = 60 SurviveTime 秒）。</summary>

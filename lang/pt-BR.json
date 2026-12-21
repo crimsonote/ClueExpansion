@@ -139,6 +139,20 @@
     "fake.sessionExpired": "A sessão de entrada expirou e foi cancelada.",
     "fake.surviveOnly": "A falsificação de pistas só funciona na fase de sobrevivência.",
     "fake.tooManyArgs": "Argumentos demais (máx. 4: hora pessoa sala atividade).",
-    "fake.written": "Pista falsa [{0}, {1} em {2}: {3}] registrada. Usos restantes: {4}."
+    "fake.written": "Pista falsa [{0}, {1} em {2}: {3}] registrada. Usos restantes: {4}.",
+    "who.someone": "alguém",
+    "report.clues.all": "[Suas pistas] {0} no total (morto/assistindo: todas as pistas)",
+    "report.clues.window": "[Suas pistas] {2} de {0} a {1}",
+    "report.clues.none": "(nenhuma pista coletada neste período)",
+    "report.fakeHint": "[Aviso de falsificação] {0} das pistas coletadas podem ser falsas",
+    "death.cause.knife": "ferimento de arma branca",
+    "death.cause.other": "outro",
+    "death.cause.drown": "afogado",
+    "death.cause.magic": "magia",
+    "death.cause.blackhole": "buraco negro",
+    "death.roomUnknown": "sala desconhecida",
+    "death.locationUnknown": "local desconhecido",
+    "death.line": "{0} morreu às {1} em {2} por {3}.",
+    "death.line.found": "{0} morreu às {1} por {2}; encontrado em {3}."
   }
 }
