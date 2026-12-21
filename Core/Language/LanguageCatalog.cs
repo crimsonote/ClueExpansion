@@ -373,7 +373,7 @@ namespace ClueDetail.Core.Language
                 dir = Path.Combine(Paths.PluginPath, "ClueDetail");
             }
 
-            return Path.Combine(dir, "lang");
+            return Path.Combine(dir, "lang", "ClueDetail");
         }
 
         /// <summary>用户覆盖目录：<c>BepInEx\config\ClueDetail\lang</c>。</summary>

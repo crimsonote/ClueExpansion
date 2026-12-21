@@ -80,6 +80,7 @@
   <ItemGroup>
     <None Update="lang\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>lang\ClueDetail\%(Filename)%(Extension)</TargetPath>
     </None>
   </ItemGroup>
 
