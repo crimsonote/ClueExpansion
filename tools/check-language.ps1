@@ -5,7 +5,8 @@
 # 检查项：
 #   1. 源码里 LanguageText.T(...) / 命令表的 UsageKey、DescriptionKey、ExtraHelpKeys 用到的键，
 #      必须在 lang\zh.json 与 lang\en.json 里存在（两边都缺 = FAIL，只缺一边 = WARN）。
-#   2. lang 目录下每个 JSON：version 必须为 1；重复键、空值、非法 JSON 一律 FAIL。
+#   2. lang 目录下每个 JSON：version 必须为 1；重复键、空值、非法 JSON 一律 FAIL；
+#      各基础语言的键集必须一致，同一个键的 {N} 占位符集合也必须一致。
 #   3. 乱码哨兵（无 BOM 时 Roslyn 按 GBK 读源码会产生的典型乱码）：.cs 与 .json 都扫。
 #
 # 约定：LanguageText.T(...) 调用里出现的**第一个字符串字面量**就是键。
@@ -69,6 +70,7 @@ if ($jsonFiles.Count -eq 0) {
 }
 
 $tables = @{}
+$baseTables = @{}
 
 # 逐字符扫描 JSON：ConvertFrom-Json 会把重复键静默合并成最后一个，必须自己看原始 token。
 function Get-JsonIssues([string]$path) {
@@ -210,6 +212,15 @@ foreach ($f in $jsonFiles) {
         $tables[$tableCode][$p.Name] = $p.Value
     }
 
+    if (-not $isCustom) {
+        if (-not $baseTables.ContainsKey($code)) {
+            $baseTables[$code] = @{}
+        }
+        foreach ($p in $doc.entries.PSObject.Properties) {
+            $baseTables[$code][$p.Name] = $p.Value
+        }
+    }
+
     foreach ($issue in (Get-JsonIssues $f.FullName)) {
         Fail ($name + "：" + $issue)
     }
@@ -235,6 +246,40 @@ foreach ($pair in $used.GetEnumerator()) {
         Fail ("键「" + $key + "」在 zh / en 里都不存在（用于 " + $pair.Value + "）")
     } elseif ($missing.Count -eq 1) {
         Warn ("键「" + $key + "」缺少 " + $missing[0] + " 译文（用于 " + $pair.Value + "）")
+    }
+}
+
+# 基础语言之间必须键集一致、占位符一致（以 zh 为基准；zh 缺时以第一个语言为基准）。
+$baseCodes = @($baseTables.Keys | Sort-Object)
+if ($baseCodes.Count -gt 0) {
+    $anchor = if ($baseTables.ContainsKey('zh')) { 'zh' } else { $baseCodes[0] }
+    $anchorKeys = @($baseTables[$anchor].Keys | Sort-Object)
+
+    foreach ($code in $baseCodes) {
+        if ($code -eq $anchor) { continue }
+        foreach ($d in (Compare-Object $anchorKeys @($baseTables[$code].Keys | Sort-Object))) {
+            if ($d.SideIndicator -eq '<=') {
+                Fail ("键「" + $d.InputObject + "」缺少 " + $code + " 译文（" + $anchor + " 有）")
+            } else {
+                Fail ("键「" + $d.InputObject + "」只存在于 " + $code)
+            }
+        }
+    }
+
+    foreach ($key in $anchorKeys) {
+        $signature = $null
+        $signatureCode = $null
+        foreach ($code in $baseCodes) {
+            if (-not $baseTables[$code].ContainsKey($key)) { continue }
+            $ph = (@([regex]::Matches([string]$baseTables[$code][$key], '\{\d+\}') |
+                ForEach-Object { $_.Value }) | Sort-Object -Unique) -join ','
+            if ($null -eq $signature) {
+                $signature = $ph
+                $signatureCode = $code
+            } elseif ($ph -ne $signature) {
+                Fail ("键「" + $key + "」占位符不一致：" + $signatureCode + "=[" + $signature + "]，" + $code + "=[" + $ph + "]")
+            }
+        }
     }
 }
 

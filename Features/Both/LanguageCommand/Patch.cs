@@ -119,21 +119,19 @@ namespace ClueDetail.Features.Both.LanguageCommand
                         SetOther(room, player, parts);
                         return;
 
-                    case "clear":
-                    case "list":
-                    case "room":
-                    case "reload":
-                    case "cd":
-                    case "hs":
-                        HintWebUi(player, parts[0]);
-                        return;
-
                     case "help":
                         ReplyHelp(player);
                         return;
 
                     default:
-                        SetSelf(player, arg.Trim());
+                        // 不是子命令时按「语言」处理；两者都不是才回未知子命令。
+                        if (LanguageCodes.Find(arg.Trim()) != null)
+                        {
+                            SetSelf(player, arg.Trim());
+                            return;
+                        }
+
+                        Reply(player, LanguageText.T(IdOf(player), "lang.unknownSub", parts[0]));
                         return;
                 }
             }
@@ -253,21 +251,14 @@ namespace ClueDetail.Features.Both.LanguageCommand
             return true;
         }
 
-        /// <summary>其余子命令：聊天框不处理，提示改用 WebUI 命令。</summary>
-        private static void HintWebUi(ServerGamePlayer player, string sub)
-        {
-            int id = IdOf(player);
-            Reply(player, LanguageText.T(id, "lang.chatOnly"));
-            Reply(player, LanguageText.T(id, "lang.useWebUi", sub));
-        }
-
-        /// <summary><c>/lang help</c>：三条支持的写法。</summary>
+        /// <summary><c>/lang help</c>：四条支持的写法。</summary>
         private static void ReplyHelp(ServerGamePlayer player)
         {
             int id = IdOf(player);
             Reply(player, LanguageText.T(id, "lang.help.1"));
             Reply(player, LanguageText.T(id, "lang.help.2"));
             Reply(player, LanguageText.T(id, "lang.help.3"));
+            Reply(player, LanguageText.T(id, "lang.help.4"));
         }
 
         /// <summary>按玩家 ID（精确）或昵称（先全等、再包含）找玩家。</summary>
