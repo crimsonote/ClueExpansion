@@ -38,5 +38,14 @@
         {
             return LanguageCatalog.T(key, args);
         }
+
+        /// <summary>
+        /// 按玩家语言尝试取词条；取不到返回 false（不生成 <c>[missing:]</c>）。
+        /// 用于「自己的表优先、缺了再回退游戏词条」的场合（如房间名）。
+        /// </summary>
+        public static bool TryT(int playerId, string key, out string text)
+        {
+            return LanguageCatalog.TryGet(playerId, key, out text);
+        }
     }
 }

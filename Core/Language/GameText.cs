@@ -21,6 +21,11 @@ namespace ClueDetail.Core.Language
     /// 查看者语言经 <see cref="LanguageCatalog.Resolve"/> 得到：玩家 <c>/lang</c> 登记 →
     /// 房间语言 → 房主本机语言。
     /// </para>
+    /// <para>
+    /// 房间名表（<c>room.&lt;ERoomType&gt;</c>）来自 <b>0.1.18 的旧版 TextData 导出</b>，
+    /// 个别名字可能与 0.2.x 官方不同；DefaultRoom / WaitingRoom / DarkRoom 没有导出值，
+    /// 调用方回退 <c>Managers.GetText</c>。
+    /// </para>
     /// </remarks>
     internal static class GameText
     {
@@ -56,6 +61,12 @@ namespace ClueDetail.Core.Language
             if (string.IsNullOrEmpty(key))
             {
                 return string.Empty;
+            }
+
+            // 先查我们自己的词条表（房间名等）：有就按查看者语言直接返回，不再碰游戏表。
+            if (LanguageText.TryT(viewerId, key, out string own))
+            {
+                return own;
             }
 
             string column = ColumnOf(viewerId);

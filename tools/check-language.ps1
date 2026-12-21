@@ -7,7 +7,8 @@
 #      必须在 lang\zh.json 与 lang\en.json 里存在（两边都缺 = FAIL，只缺一边 = WARN）。
 #   2. lang 目录下每个 JSON：version 必须为 1；重复键、空值、非法 JSON 一律 FAIL；
 #      各基础语言的键集必须一致，同一个键的 {N} 占位符集合也必须一致。
-#   3. 乱码哨兵（无 BOM 时 Roslyn 按 GBK 读源码会产生的典型乱码）：.cs 与 .json 都扫。
+#   3. 乱码哨兵（无 BOM 时 Roslyn 按 GBK 读源码会产生的典型乱码）：只扫 .cs。
+#      .json 由加载器按 UTF-8 读取，且正常译文也可能含这些字（如繁中 Boiler Room 的用字含 U+934B），扫它只会误报。
 #
 # 约定：LanguageText.T(...) 调用里出现的**第一个字符串字面量**就是键。
 # 这是本仓库的写法约定（键总是第一个字面量），检查器据此提取。
@@ -288,7 +289,8 @@ if ($baseCodes.Count -gt 0) {
 Write-Host "[3/3] 乱码哨兵"
 # 用码点构造，避免本脚本自己被扫到（verify.ps1 会检查除自己以外的所有 .ps1）。
 $sentinels = @([char]0x934B, [char]0x6FE1, [char]0x951F)
-$scan = @($csFiles) + @($jsonFiles)
+# 只扫源码：JSON 的合法译文可能包含这些汉字（0.1.18 繁中 Boiler Room 名就含 U+934B）。
+$scan = @($csFiles)
 foreach ($f in $scan) {
     $text = [System.IO.File]::ReadAllText($f.FullName, $utf8)
     foreach ($s in $sentinels) {

@@ -941,8 +941,10 @@ namespace ClueDetail.Features.Host.GameChat
         /// 房间显示名（与客户端线索行同一套：RoomDic → ERoomType 名 → GetText）。
         /// </summary>
         /// <remarks>
-        /// 第一阶段仍用 <c>Managers.GetText</c>（房主语言）；<paramref name="viewerId"/> 只用于
-        /// 兜底文案与第二阶段的房间名表。
+        /// 先查本模块的房间名表 <c>room.&lt;ERoomType&gt;</c>（按收件人语言），
+        /// 没有再回退 <c>Managers.GetText</c>（房主语言）。
+        /// 词条来源：0.1.18 的旧版 TextData 导出，个别名字可能与 0.2.x 官方不同；
+        /// DefaultRoom / WaitingRoom / DarkRoom 没有导出值，走回退。
         /// </remarks>
         private static string RoomNameOf(int roomId, int viewerId)
         {
@@ -951,6 +953,12 @@ namespace ClueDetail.Features.Host.GameChat
                 if (Managers.Data.RoomDic.TryGetValue(roomId, out var data))
                 {
                     string key = global::System.Enum.GetName(typeof(ERoomType), data.Type);
+                    if (!string.IsNullOrEmpty(key)
+                        && LanguageText.TryT(viewerId, "room." + key, out string localized))
+                    {
+                        return localized;
+                    }
+
                     string text = Managers.GetText(key);
                     return string.IsNullOrEmpty(text) || text == key ? key : text;
                 }

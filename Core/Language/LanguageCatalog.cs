@@ -117,6 +117,31 @@ namespace ClueDetail.Core.Language
         }
 
         /// <summary>
+        /// 按玩家语言尝试取一条词条（同样的回退：请求语言 → 英文 → 中文），
+        /// 取不到返回 false 而不生成 <c>[missing:]</c> 占位。供「有就用自己的、没有就用游戏词条」的场景使用。
+        /// </summary>
+        public static bool TryGet(int playerId, string key, out string text)
+        {
+            return TryGet(Resolve(playerId), key, out text);
+        }
+
+        /// <summary>按已知语言尝试取一条词条；取不到返回 false。</summary>
+        public static bool TryGet(string lang, string key, out string text)
+        {
+            text = null;
+            if (string.IsNullOrEmpty(key))
+            {
+                return false;
+            }
+
+            EnsureLoaded();
+
+            string code = LanguageCodes.Normalize(lang);
+            text = Lookup(code, key) ?? Lookup("en", key) ?? Lookup("zh", key);
+            return !string.IsNullOrEmpty(text);
+        }
+
+        /// <summary>
         /// 玩家语言：登记值 → 房间语言 → 房主本机语言。
         /// </summary>
         public static string Resolve(int playerId)
