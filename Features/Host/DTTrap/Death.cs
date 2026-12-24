@@ -151,6 +151,11 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：水池 stage 不存在，取消 DS 表现但仍按普通死亡处理。");
+                victim.PendingKill = new SnapshotKill
+                {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.NoneTrick
+                };
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Pond, victim);
                 return;
@@ -192,9 +197,12 @@ namespace ClueDetail.Features.Host.DTTrap
                     ServerTimeManager.Instance != null ? ServerTimeManager.Instance.SurviveTime : 0);
                 DTTrapReplay.PrepareDeath(victim, killer);
 
-                victim.DeathPondPos = new PosInfo { X = edge.NearestX, Y = edge.NearestY };
-                victim.DeathPondStageId = stage.ID;
-                victim.DeathPondSplashBit = 1 << (int)edge.Edge;
+                victim.PendingKill = new SnapshotKill {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.PondTrick,
+                    DeviceId = stage.ID,
+                    SplashBit = 1 << (int)edge.Edge,
+                };
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.drown");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Pond, victim);
@@ -212,6 +220,11 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：法阵 stage 不存在，取消 DS 表现但仍按普通死亡处理。");
+                victim.PendingKill = new SnapshotKill
+                {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.NoneTrick
+                };
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Occult, victim);
                 return;
@@ -248,7 +261,11 @@ namespace ClueDetail.Features.Host.DTTrap
                     ServerTimeManager.Instance != null ? ServerTimeManager.Instance.SurviveTime : 0);
                 DTTrapReplay.PrepareDeath(victim, killer);
 
-                victim.DeathOccultStageId = stage.ID;
+                victim.PendingKill = new SnapshotKill {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.OccultTrick,
+                    DeviceId = stage.ID,
+                };
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.magic");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Occult, victim);
@@ -267,6 +284,11 @@ namespace ClueDetail.Features.Host.DTTrap
             {
                 ClearPending(victim);
                 global::ClueDetail.Core.Log.Warn("DT陷阱：黑洞设备不存在，取消 DS 表现但仍按普通死亡处理。");
+                victim.PendingKill = new SnapshotKill
+                {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.NoneTrick
+                };
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Warp, victim);
                 return;
@@ -304,7 +326,11 @@ namespace ClueDetail.Features.Host.DTTrap
                     ServerTimeManager.Instance != null ? ServerTimeManager.Instance.SurviveTime : 0);
                 DTTrapReplay.PrepareDeath(victim, killer);
 
-                victim.DeathWarp = hide;
+                victim.PendingKill = new SnapshotKill {
+                    AttackerId = killer?.PublicInfo?.PlayerId ?? 0,
+                    TrickType = EDeadlyTrickType.WarpTrick,
+                    DeviceId = hide.ID,
+                };
                 global::ClueDetail.Core.DeathCauseHint.Set(victim.PublicInfo.PlayerId, "death.cause.blackhole");
                 victim.OnDead(killer, EDeathType.Murder);
                 Logic.OnTrapKilled(TrapKind.Warp, victim);
