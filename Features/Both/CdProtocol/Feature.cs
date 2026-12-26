@@ -37,8 +37,9 @@ namespace ClueDetail.Features.Both.CdProtocol
         /// 热开启：让本机的客户端**重新声明一次**能力。
         /// </summary>
         /// <remarks>
-        /// 必要的原因：<c>CdHello</c> 是「每次连接只发一次」的（<c>ClientCapability.EnsureHello</c>）。
-        /// 关掉本功能的这段时间里，那个标记还留着 ⇒ 重开后不会补发 ⇒ 服务端就不知道谁装了模块。
+        /// 必要的原因：<c>CdHello</c> 对同一目标会话只发一次（<c>ClientCapability.EnsureHello</c>）。
+        /// 关掉本功能的这段时间里，目标会话标记还留着 ⇒ 重开后不会补发 ⇒ 服务端就不知道谁装了模块。
+        /// 房主迁移后目标会话变化，仍会在首个出站包时自动补发。
         /// </remarks>
         public static void OnEnabled()
         {

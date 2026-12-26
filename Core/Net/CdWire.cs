@@ -149,7 +149,7 @@ namespace ClueDetail.Core.Net
 
         private static void OnHello(IPacketSink session, Packet packet)
         {
-            if (!(packet.Pkt is CdHello hello) || !RoomState.IsHost)
+            if (!(packet.Pkt is CdHello hello))
             {
                 return;
             }
@@ -158,6 +158,12 @@ namespace ClueDetail.Core.Net
             if (playerId != 0)
             {
                 ClientCapability.Mark(playerId, hello.Version);
+            }
+
+            // 房主身份翻转前也可能先收到 hello：先登记，只有已是房主时才回状态。
+            if (!RoomState.IsHost)
+            {
+                return;
             }
 
             // 不论认不认识他都回一条当前状态：未装本模块的一端收到会静默丢弃。
@@ -217,5 +223,6 @@ namespace ClueDetail.Core.Net
 
             return 0;
         }
+
     }
 }

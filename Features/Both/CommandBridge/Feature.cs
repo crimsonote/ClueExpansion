@@ -24,7 +24,7 @@ namespace ClueDetail.Features.Both.CommandBridge
     /// </remarks>
     [PatchFeature(
         "CommandBridge",
-        "实验性：把本模块的命令接进 DT_Tools 的命令桥（终端 / WebUI / MCP 都能执行、能补全）。命令：cd_sabotage（强制开关破坏点）、cd_impersonate（调试：把某个玩家的操作记为另一个玩家）、cd_dt_trap（调试三处 DT 陷阱状态）。",
+        "实验性：把本模块的命令接进 DT_Tools 的命令桥（终端 / WebUI / MCP 都能执行、能补全）。命令：cd_sabotage（强制开关破坏点）、cd_impersonate（调试：把某个玩家的操作记为另一个玩家）、cd_dt_trap（调试三处 DT 陷阱状态）、cd_top（手工置顶下一次房主迁移的首选玩家）。",
         defaultEnabled: true,
         side: FeatureSide.Both)]
     internal partial class CommandBridgeFeature
@@ -51,6 +51,12 @@ namespace ClueDetail.Features.Both.CommandBridge
                 "调试：查看 / 强制开关三处 DT 陷阱（水池 / 法阵 / 黑洞）的破坏状态。" +
                 "arm 会走真实收口（写「黑 切断了电力」、黑洞任务/开门、图钉）；" +
                 "kill 可指定玩家，省略则自动选一个白/黑幕；reset 复位全部与全局 CD。仅房主可用。"),
+            (
+                "cd_top",
+                new[] { "cdtop" },
+                "cd_top <玩家ID> | status | cancel",
+                "手工将指定玩家置顶为下一次房主迁移的首选；持续到下一次迁移、失主机身份或主动取消/更新。" +
+                "status 查看当前置顶，cancel 取消。仅房主可设置/取消。"),
         };
 
         /// <summary>补丁挂好之后重建上游命令表缓存。</summary>

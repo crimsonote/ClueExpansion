@@ -183,6 +183,12 @@ namespace ClueDetail.Features.Both.CommandBridge
                 ExecuteImpersonate(parts, out json, out display);
                 return;
             }
+
+            if (commandName == "cd_top" || commandName == "cdtop")
+            {
+                ExecuteHostTop(parts, out json, out display);
+                return;
+            }
             string target = parts.Length > 1 ? parts[1].ToLowerInvariant() : "status";
             string action = parts.Length > 2 ? parts[2].ToLowerInvariant() : "status";
             if (parts.Length <= 1)
