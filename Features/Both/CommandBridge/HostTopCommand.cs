@@ -7,7 +7,7 @@ namespace ClueDetail.Features.Both.CommandBridge
     internal partial class CommandBridgeFeature
     {
         /// <summary>
-        /// <c>cd_top</c>：手工置顶 / 查看 / 取消下一次房主迁移的首选玩家。
+        /// <c>cd_host_migration_top</c>：手工置顶 / 查看 / 取消下一次房主迁移的首选玩家。
         /// </summary>
         private static void ExecuteHostTop(string[] parts, out string json, out string display)
         {
@@ -47,7 +47,7 @@ namespace ClueDetail.Features.Both.CommandBridge
 
             if (parts.Length < 2 || !int.TryParse(parts[1], out int playerId) || playerId <= 0)
             {
-                Err("用法：cd_top <玩家ID> | status | cancel", out json, out display);
+                Err("用法：cd_host_migration_top <玩家ID> | status | cancel", out json, out display);
                 return;
             }
 
@@ -83,7 +83,7 @@ namespace ClueDetail.Features.Both.CommandBridge
             catch (Exception ex)
             {
                 error = ex.Message;
-                global::ClueDetail.Core.Log.Warn($"[HostMigration] cd_top 立即广播快照失败：{ex.Message}");
+                global::ClueDetail.Core.Log.Warn($"[HostMigration] cd_host_migration_top 立即广播快照失败：{ex.Message}");
                 return false;
             }
         }

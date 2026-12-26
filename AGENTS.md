@@ -268,7 +268,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     收口与玩家交互完全相同（`Finish` → 广播 / 封锁 / 箭头 / 11037 线索 / 修复后 60 秒重派发）。
     另有 `cd_dt_trap`（`status` / `arm|disarm|toggle <pond|occult|warp|all>` / `kill <...> [玩家ID]` / `reset`）
     用于调试 DT 陷阱；它复用真实武装/解除收口。
-    另有 `cd_top <玩家ID> | status | cancel`：手工置顶下一次房主迁移首选玩家（持续到下一次迁移、失主机身份、重开会话或取消/更新；仅房主可设置/取消）。
+    另有 `cd_host_migration_top <玩家ID> | status | cancel`：手工置顶下一次房主迁移首选玩家（持续到下一次迁移、失主机身份、重开会话或取消/更新；仅房主可设置/取消）。
     ⚠️ `Finish` 已改为**容忍 `player == null`**（命令没有操作者，进度条那步跳过）。
 12. ~~DT CONFIG 页的模块标签~~ **已做（待实机）**：`Core/Dt/DtBridge.cs` 的 `TryRegisterTag`。
     给 `FeatureTagCatalog.Entries` 追加一条 `{Tag, Key, Group, Label, Description}`（`Key = ClueDetail`、
@@ -540,7 +540,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     覆盖，未命中的丢弃；`FinalizeCorpseForensics(..., isReport=true)` 时按 `CorpseMetas.DeadTime` 补发）、
     `ClearFigures`（清空所有帧的 `Figures`）。机制、坑与验证清单：`docs/剪影密度.md`。
     另：**HostMigration（房主迁移优先）**（2026-12-26，待实机）：`Features/Host/HostMigration/`，挂
-    `SnapshotCodec.Serialize` Postfix：旧房主广播状态快照前，把 `cd_top` 持续置顶玩家与支持者稳定分区到
+    `SnapshotCodec.Serialize` Postfix：旧房主广播状态快照前，把 `cd_host_migration_top` 持续置顶玩家与支持者稳定分区到
     `Players` 前列（支持者由 `CdHello` 按 PlayerId 登记，客户端对同一房主会话只发一次，迁移后重发）；
     所有客户端（含原版）读同一快照走 `ComputeSuccessor`。无支持者/置顶、旧房主未装模块时保持原版顺序；
     异常保留原结果。置顶在 `HostRuntime.BecomeGuest` / `ResetForNewSession` / 热关时清除。

@@ -14,7 +14,7 @@ namespace ClueDetail.Features.Host.HostMigration
     /// </remarks>
     [PatchFeature(
         "HostMigration",
-        "房主迁移时优先让已安装并启用 ClueDetail 的玩家接任新房主；所有客户端读取同一份重排后的快照，无支持者或旧房主未装本模块时保持原版顺序。DT WebConsole 可用 cd_top 手工置顶指定玩家（持续到下一次迁移或取消/更新）。",
+        "房主迁移时优先让已安装并启用 ClueDetail 的玩家接任新房主；所有客户端读取同一份重排后的快照，无支持者或旧房主未装本模块时保持原版顺序。DT WebConsole 可用 cd_host_migration_top 手工置顶指定玩家（持续到下一次迁移或取消/更新）。",
         defaultEnabled: true,
         side: FeatureSide.Host)]
     internal partial class HostMigrationFeature

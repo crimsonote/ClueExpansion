@@ -184,7 +184,7 @@ namespace ClueDetail.Features.Both.CommandBridge
                 return;
             }
 
-            if (commandName == "cd_top" || commandName == "cdtop")
+            if (commandName == "cd_host_migration_top")
             {
                 ExecuteHostTop(parts, out json, out display);
                 return;

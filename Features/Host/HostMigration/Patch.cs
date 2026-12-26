@@ -19,7 +19,7 @@ namespace ClueDetail.Features.Host.HostMigration
         /// 所有客户端（含未装本模块的原版客户端）都按同一条选举路径读取快照：
         /// <c>StateSnapshot.Players</c> → <c>MigrationOrchestrator.ComputeSuccessor</c>
         /// （0.2.5 <c>Server.Game/MigrationOrchestrator.cs:73-96</c>）。
-        /// 手工置顶由 DT WebConsole 的 <c>cd_top</c> 设置，持续到下一次迁移、失主机身份、
+        /// 手工置顶由 DT WebConsole 的 <c>cd_host_migration_top</c> 设置，持续到下一次迁移、失主机身份、
         /// 重开会话或主动取消/更新；支持者由 <c>CdHello</c> 按 PlayerId 登记。
         /// </para>
         /// <para>

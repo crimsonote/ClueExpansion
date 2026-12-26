@@ -110,7 +110,7 @@ namespace ClueDetail.Features.Host.HostMigration
             {
                 _pinnedPlayerId = playerId;
             }
-            message = $"已将 #{playerId} 置顶为下一次房主迁移的首选；持续到下一次迁移或 cd_top cancel/更新。";
+            message = $"已将 #{playerId} 置顶为下一次房主迁移的首选；持续到下一次迁移或 cd_host_migration_top cancel/更新。";
             global::ClueDetail.Core.Log.Info("[HostMigration] " + message);
             return true;
         }
@@ -160,8 +160,8 @@ namespace ClueDetail.Features.Host.HostMigration
             }
 
             return present
-                ? $"当前手工置顶：#{id}（在下一次房主迁移前持续生效；cd_top cancel 取消或 cd_top <玩家ID> 更新）。"
-                : $"当前手工置顶：#{id}（当前不在房间中，快照重排会跳过它并按普通规则排序；可用 cd_top cancel 取消）。";
+                ? $"当前手工置顶：#{id}（在下一次房主迁移前持续生效；cd_host_migration_top cancel 取消或 cd_host_migration_top <玩家ID> 更新）。"
+                : $"当前手工置顶：#{id}（当前不在房间中，快照重排会跳过它并按普通规则排序；可用 cd_host_migration_top cancel 取消）。";
         }
 
         /// <summary>热关闭 / 失主机身份 / 新会话时清空手工置顶。</summary>
