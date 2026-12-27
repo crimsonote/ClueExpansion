@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using Protocol;
 using ServerArmory = Server.Game.Armory;
+using ShadowSabotageFeature = ClueDetail.Features.Host.ShadowSabotage.ShadowSabotageFeature;
 using ServerGamePlayer = Server.Game.Player;
 using ServerGameRoom = Server.Game.GameRoom;
 
@@ -239,6 +240,15 @@ namespace ClueDetail.Features.Host.MastermindSelfBlack
                 }
 
                 player.Color = EPlayerColor.Black;
+                try
+                {
+                    ShadowSabotageFeature.OnMastermindConverted(player);
+                }
+                catch (Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Exception(ex, "黑幕转黑：收回黑幕专属破坏点信息失败。");
+                }
+
                 player.SendKillLimit();
                 player.RemainKill = room.BlackKillLimit;
                 ConvertedPlayerId = player.PublicInfo.PlayerId;

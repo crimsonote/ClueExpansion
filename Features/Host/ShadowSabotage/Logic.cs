@@ -492,6 +492,66 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         // ══════════════════ 按 E ══════════════════
 
         /// <summary>
+        /// 黑幕转为黑方后，收回只对黑幕开放的小熊破坏点信息（图钉 / 假主人交互提示 / 进行中的破坏）。
+        /// </summary>
+        /// <remarks>
+        /// 黑幕转黑前已作为 Dark 收到破坏点图钉与假主人（未破坏时默认只有 Dark 可操作）；
+        /// 转为 Black 后如果 <see cref="ShadowSabotageFeature.AllowBlackSabotage"/> 仍是关闭的，
+        /// 这些信息不再适用，必须主动发撤除包，否则旧图钉与按 E 提示会留在该玩家客户端上。
+        /// 已破坏的修复对任何人开放，此时 <see cref="IsEligible"/> 为 true，不回收。
+        /// </remarks>
+        internal static void OnMastermindConverted(ServerGamePlayer player)
+        {
+            if (player == null || player.PublicInfo == null)
+            {
+                return;
+            }
+
+            var dm = ServerDeviceManager.Instance;
+            if (dm == null)
+            {
+                return;
+            }
+
+            int pid = player.PublicInfo.PlayerId;
+            for (int i = 0; i < BreakerStates.All.Length; i++)
+            {
+                var state = BreakerStates.All[i];
+                var device = FindDevice(dm, state);
+                if (device == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (IsEligible(player, state))
+                    {
+                        continue;
+                    }
+
+                    SendPinRemoveTo(player, state, device);
+
+                    if (state.Faked.Remove(pid))
+                    {
+                        SendTruthOwner(device, player);
+                        state.LastResend.Remove(pid);
+                    }
+
+                    if (state.Sessions.ContainsKey(pid))
+                    {
+                        AbortSession(state, pid);
+                    }
+                }
+                catch (global::System.Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Exception(
+                        ex, $"破坏点：收回转黑黑幕的[{KindName(state)}]信息失败。");
+                }
+            }
+        }
+
+        /// <summary>
         /// 玩家在破坏点上按了 E。未破坏 ⇒ 开始破坏；已破坏 ⇒ 开始修复。
         /// </summary>
         internal static void OnInteract(BreakerDevice device, ServerGamePlayer player)

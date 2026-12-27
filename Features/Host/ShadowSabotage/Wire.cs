@@ -581,6 +581,38 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             });
         }
 
+        /// <summary>无条件给单个玩家撤掉某个破坏点的电闸图钉（不看当前身份）。</summary>
+        /// <remarks>
+        /// 用于黑幕转黑后收回只对黑幕开放的信息：此时玩家已是黑方（且 AllowBlackSabotage 关闭），
+        /// 不能走 <see cref="SendPinTo"/> 的收件判定，否则撤除包会被跳过、旧图钉留在客户端上。
+        /// </remarks>
+        internal static void SendPinRemoveTo(
+            ServerGamePlayer p, BreakerState state, BreakerDevice device)
+        {
+            if (p == null || p.PublicInfo == null || p.Session == null
+                || state == null || device == null || device.DeviceInfo == null
+                || device.DeviceInfo.Pos == null)
+            {
+                return;
+            }
+
+            try
+            {
+                p.Session.Send(new S_SABOTAGE_MISSION
+                {
+                    MissionType = Protocol.ESchoolMission.ScFusebox,
+                    DeviceId = state.DeviceId,
+                    Pos = device.DeviceInfo.Pos.Clone(),
+                    IsAdd = false,
+                });
+            }
+            catch (global::System.Exception ex)
+            {
+                global::ClueDetail.Core.Log.Warn(
+                    $"破坏点：撤除图钉失败（{ex.Message}）。");
+            }
+        }
+
         // ══════════════════ 时间污染：出站副本改写 ══════════════════
 
         /// <summary>
