@@ -41,6 +41,13 @@ if (-not $SkipFreshnessCheck) {
 }
 
 $dst = Join-Path $plugins "ClueDetail.dll"
+$langSrc = Join-Path $PSScriptRoot "bin\Release\netstandard2.1\lang\ClueDetail"
+$langDst = Join-Path $plugins "lang\ClueDetail"
+if (-not (Test-Path $langSrc)) {
+    Write-Host "找不到构建产物语言目录: $langSrc" -ForegroundColor Red
+    Write-Host "请先执行: dotnet build -c Release" -ForegroundColor Yellow
+    exit 1
+}
 
 $running = Get-Process -Name 'DeadlyTrick*' -ErrorAction SilentlyContinue
 if ($running) {
@@ -57,6 +64,25 @@ if ($hashSrc -ne $hashDst) {
     exit 1
 }
 
+# 语言词条随插件目录部署：程序集从 <plugins>\lang\ClueDetail 读取（见 Core/Language/LanguageCatalog.cs）。
+# 漏掉这一步会让新加的词条在游戏里显示成 [missing:键]。
+New-Item -ItemType Directory -Force -Path $langDst | Out-Null
+Copy-Item (Join-Path $langSrc "*") $langDst -Recurse -Force
+$langFiles = @(Get-ChildItem -Path $langSrc -Recurse -File)
+foreach ($f in $langFiles) {
+    $rel = $f.FullName.Substring($langSrc.Length).TrimStart([char]92)
+    $target = Join-Path $langDst $rel
+    if (-not (Test-Path $target)) {
+        Write-Host "部署后缺少语言文件: $target" -ForegroundColor Red
+        exit 1
+    }
+    if ((Get-FileHash $f.FullName -Algorithm SHA256).Hash -ne (Get-FileHash $target -Algorithm SHA256).Hash) {
+        Write-Host "部署后语言文件哈希不一致: $target" -ForegroundColor Red
+        exit 1
+    }
+}
+
 Write-Host "已部署: $dst" -ForegroundColor Green
 Write-Host ("SHA256: " + $hashSrc)
+Write-Host ("已部署语言文件: " + $langFiles.Count + " 个 -> " + $langDst) -ForegroundColor Green
 Write-Host "提示：拷贝成功不等于生效 —— 需重启游戏，并在 BepInEx 日志里确认 '失败 0'。" -ForegroundColor Yellow
