@@ -72,6 +72,7 @@
     "cmd.help.desc": "esta ayuda",
     "cmd.fake.usage": "[hora] [persona] [sala] [actividad]",
     "cmd.fake.desc": "falsificación de pistas (terminal secreta de los negros)",
+    "cmd.selfblack.desc": "Comando de intercomunicador: en Supervivencia, el cerebro armado se convierte en Negro",
     "fake.blackOnly": "Solo el asesino o el cerebro pueden falsificar pistas.",
     "fake.cancelled": "Entrada cancelada.",
     "fake.dead": "Los jugadores muertos no pueden falsificar pistas.",

@@ -72,6 +72,7 @@
     "cmd.help.desc": "this help",
     "cmd.fake.usage": "[time] [person] [room] [activity]",
     "cmd.fake.desc": "forge clues (black secret terminal)",
+    "cmd.selfblack.desc": "Intercom command: during Survive, the armed mastermind converts themselves to Black",
     "fake.blackOnly": "Only the killer or the mastermind can forge clues.",
     "fake.cancelled": "Entry cancelled.",
     "fake.dead": "Dead players cannot forge clues.",

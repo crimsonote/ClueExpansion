@@ -196,6 +196,25 @@ namespace ClueDetail.Features.Host.GameChat
                 Handler = ctx => ClueDetail.Features.Host.ClueFake.ClueFakeCommand.Handle(
                     ctx.Room, ctx.Player, ctx.DeviceId, ctx.Args, ctx.Channel),
             });
+
+            // 黑幕转黑：只注册到 /help 列表，供展示；真正的发信机命令由
+            // MastermindSelfBlack 自己的补丁执行（Channels=None ⇒ 本表永不认领）。
+            ChatCommandTable.Register(new ChatCommandDef
+            {
+                Name = "selfblack",
+                Aliases = new string[0],
+                UsageKey = string.Empty,
+                DescriptionKey = "cmd.selfblack.desc",
+                Channels = ChatChannelMask.None,
+                HelpPhases = ChatPhaseMask.Any,
+                Swallow = false,
+                HelpVisible = () =>
+                    FeatureLoader.Enabled<ClueDetail.Features.Host.MastermindSelfBlack.MastermindSelfBlackFeature>()
+                    && ClueDetail.Features.Host.MastermindSelfBlack.MastermindSelfBlackFeature.DeviceCommandOn
+                    && ClueDetail.Features.Host.MastermindSelfBlack.MastermindSelfBlackFeature.DeviceCommandValue.Length > 0,
+                HelpCommand = () =>
+                    ClueDetail.Features.Host.MastermindSelfBlack.MastermindSelfBlackFeature.DeviceCommandValue,
+            });
         }
     }
 }

@@ -72,6 +72,7 @@
     "cmd.help.desc": "cette aide",
     "cmd.fake.usage": "[heure] [personne] [salle] [activité]",
     "cmd.fake.desc": "falsification d'indices (terminal secret des Noirs)",
+    "cmd.selfblack.desc": "Commande d'interphone : en phase de Survie, le mastermind armé se change en Noir",
     "fake.blackOnly": "Seuls le tueur ou le cerveau peuvent falsifier des indices.",
     "fake.cancelled": "Saisie annulée.",
     "fake.dead": "Les joueurs morts ne peuvent pas falsifier d'indices.",

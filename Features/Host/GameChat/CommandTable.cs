@@ -90,6 +90,15 @@ namespace ClueDetail.Features.Host.GameChat
         /// </summary>
         public bool Swallow = true;
 
+        /// <summary>可选：帮助列表是否显示本命令（null = 总显示）。</summary>
+        public Func<bool> HelpVisible;
+
+        /// <summary>
+        /// 可选：帮助列表显示的命令名（默认取首个别名或主名）。
+        /// 返回值可带前导 <c>/</c> 或 <c>!</c>，不带时自动补 <c>/</c>。
+        /// </summary>
+        public Func<string> HelpCommand;
+
         /// <summary>执行委托。参数是本次命令的上下文（房间、玩家、频道、设备号、参数）。</summary>
         public Action<ChatContext> Handler;
     }
@@ -271,13 +280,28 @@ namespace ClueDetail.Features.Host.GameChat
             for (int i = 0; i < Defs.Count; i++)
             {
                 ChatCommandDef def = Defs[i];
+                if (def.HelpVisible != null && !def.HelpVisible())
+                {
+                    continue;
+                }
+
                 if (phase != ChatPhaseMask.Any && (def.HelpPhases & phase) == 0)
                 {
                     continue;
                 }
 
-                string shortName = def.Aliases.Length > 0 ? def.Aliases[0] : def.Name;
-                string line = "/" + shortName;
+                string shortName = def.HelpCommand != null
+                    ? (def.HelpCommand() ?? string.Empty).Trim()
+                    : (def.Aliases.Length > 0 ? def.Aliases[0] : def.Name);
+                if (shortName.Length == 0)
+                {
+                    shortName = def.Name;
+                }
+
+                string line = (shortName.StartsWith("/", StringComparison.Ordinal)
+                    || shortName.StartsWith("!", StringComparison.Ordinal))
+                    ? shortName
+                    : "/" + shortName;
                 if (!string.IsNullOrEmpty(def.UsageKey))
                 {
                     line += " " + LanguageText.T(playerId, def.UsageKey);

@@ -72,6 +72,7 @@
     "cmd.help.desc": "這份說明",
     "cmd.fake.usage": "[時間] [人物] [房間] [活動]",
     "cmd.fake.desc": "線索偽造（黑方秘密終端）",
+    "cmd.selfblack.desc": "發信機命令，生存階段持刀黑幕將自己轉為黑方",
     "fake.blackOnly": "只有黑方或黑幕能執行線索偽造。",
     "fake.cancelled": "已取消錄入。",
     "fake.dead": "死者不能執行線索偽造。",

@@ -72,6 +72,7 @@
     "cmd.help.desc": "这份帮助",
     "cmd.fake.usage": "[时间] [人物] [房间] [活动]",
     "cmd.fake.desc": "线索伪造（黑方秘密终端）",
+    "cmd.selfblack.desc": "发信机命令，生存阶段持刀黑幕将自己转为黑方",
     "fake.blackOnly": "只有黑方或黑幕能执行线索伪造。",
     "fake.cancelled": "已取消录入。",
     "fake.dead": "死者不能执行线索伪造。",
