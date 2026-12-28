@@ -25,6 +25,9 @@ namespace ClueDetail.Features.Host.ShadowSabotage
     {
         public BreakerKind Kind;
 
+        /// <summary>当前场景中的设备引用（EnsureOne / Tick 维护；移动热路径 O(1) 取用）。</summary>
+        public BreakerDevice Device;
+
         /// <summary>服务端设备 ID（见 <see cref="ShadowSabotageFeature.IdentifyDeviceId"/>）。</summary>
         public int DeviceId;
 
@@ -205,6 +208,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             state.RepairedAt = 0;
             state.Faked.Clear();
             state.LastResend.Clear();
+            state.Device = null;
         }
     }
 }

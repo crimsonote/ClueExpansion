@@ -158,6 +158,32 @@ namespace ClueDetail.Features.Host.ShadowSabotage
         }
 
         /// <summary>
+        /// 玩家移动后立即刷新该玩家的假主人状态（进入 / 离开小熊半径即时生效）。
+        /// </summary>
+        /// <remarks>
+        /// <c>Server.Game.Player.Move(PosInfo, bool)</c> 是服务端位置更新统一入口
+        /// （C_MOVE、强制位移、传送都经过；0.2.5 已核对签名）。
+        /// 只用缓存设备引用做两次平方距离判定；周期重发仍由 1Hz Tick 兜底。
+        /// </remarks>
+        [HarmonyPatch(typeof(ServerGamePlayer), nameof(ServerGamePlayer.Move), new[] { typeof(PosInfo), typeof(bool) })]
+        internal static class PlayerMoveHook
+        {
+            [HarmonyPostfix]
+            private static void Postfix(ServerGamePlayer __instance)
+            {
+                if (!FeatureLoader.Enabled<ShadowSabotageFeature>()) return;
+                try
+                {
+                    OnPlayerMoved(__instance);
+                }
+                catch (global::System.Exception ex)
+                {
+                    global::ClueDetail.Core.Log.Exception(ex, "破坏点：移动时刷新假主人失败。");
+                }
+            }
+        }
+
+        /// <summary>
         /// 拖着进度条时 **吃掉丢弃请求**。
         /// </summary>
         /// <remarks>

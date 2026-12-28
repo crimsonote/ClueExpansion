@@ -103,6 +103,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             var device = FindDevice(dm, state);
             if (device != null)
             {
+                state.Device = device;
                 return device;
             }
 
@@ -117,17 +118,20 @@ namespace ClueDetail.Features.Host.ShadowSabotage
                 //   ⇒ 一创建全场可见（入场动画 + RuneSfx）。这是自建设备的固有代价。
                 if (!dm.SpawnDevice(device))
                 {
+                    state.Device = null;
                     global::ClueDetail.Core.Log.Warn(
                         $"破坏点[{KindName(state)}] 生成失败：# {state.DeviceId} 已在设备表里。");
                     return null;
                 }
 
+                state.Device = device;
                 global::ClueDetail.Core.Log.Info(
                     $"破坏点[{KindName(state)}] 已生成：#{state.DeviceId} @({x:F0},{y:F0})。");
                 return device;
             }
             catch (global::System.Exception ex)
             {
+                state.Device = null;
                 global::ClueDetail.Core.Log.Exception(
                     ex, $"破坏点[{KindName(state)}] 生成异常（坐标 {x:F0},{y:F0}）。");
                 return null;
@@ -348,6 +352,7 @@ namespace ClueDetail.Features.Host.ShadowSabotage
             {
                 var state = BreakerStates.All[i];
                 var device = FindDevice(dm, state);
+                state.Device = device;
                 if (device == null)
                 {
                     AbortSession(state);
@@ -395,75 +400,131 @@ namespace ClueDetail.Features.Host.ShadowSabotage
 
             float now = Now;
 
-            // ── ① 收回已经不该伪装的人（死了 / 躲柜子 / 不再是黑幕 / 已离场）──────
+            // ① 清掉已经不在房间里的伪装记录（玩家离场）。
             if (state.Faked.Count > 0)
             {
-                List<int> drop = null;
+                List<int> gone = null;
                 foreach (int pid in state.Faked)
                 {
-                    var p = FindPlayer(room, pid);
-                    if (p == null || !IsEligible(p, state))
+                    if (FindPlayer(room, pid) == null)
                     {
-                        drop = drop ?? new List<int>();
-                        drop.Add(pid);
+                        gone = gone ?? new List<int>();
+                        gone.Add(pid);
                     }
                 }
 
-                if (drop != null)
+                if (gone != null)
                 {
-                    for (int i = 0; i < drop.Count; i++)
+                    for (int i = 0; i < gone.Count; i++)
                     {
-                        int pid = drop[i];
-                        var p = FindPlayer(room, pid);
-                        if (p != null && p.Session != null)
-                        {
-                            SendTruthOwner(device, p);
-                        }
-
+                        int pid = gone[i];
                         state.Faked.Remove(pid);
                         state.LastResend.Remove(pid);
                     }
                 }
             }
 
-            // ── ② 按当前距离决定发 / 收 ────────────────────────────────────────
-            // 注意：StateList[1] 是**单发**的，所以这里必须自己维护"谁被伪装了"。
+            // ② 按当前距离决定发 / 收（含 ResendSeconds 周期重发）。
             var players = room.Players;
             for (int i = 0; i < players.Count; i++)
             {
-                var p = players[i];
-                if (!IsEligible(p, state))
+                UpdateFakeForPlayer(device, state, players[i], now, allowResend: true);
+            }
+        }
+
+        /// <summary>单个玩家的假主人状态迁移（移动热路径只处理进入/离开，不做周期重发）。</summary>
+        private static void UpdateFakeForPlayer(
+            BreakerDevice device, BreakerState state, ServerGamePlayer player, float now, bool allowResend)
+        {
+            if (device == null || state == null || player == null || player.PublicInfo == null)
+            {
+                return;
+            }
+
+            int pid = player.PublicInfo.PlayerId;
+            bool faked = state.Faked.Contains(pid);
+
+            if (!IsEligible(player, state))
+            {
+                if (faked)
                 {
-                    continue;
-                }
-
-                int pid = p.PublicInfo.PlayerId;
-                bool faked = state.Faked.Contains(pid);
-                float limitSq = faked ? ExitRadiusSq : EnterRadiusSq;
-
-                if (DistSq(p, device) <= limitSq)
-                {
-                    float last;
-                    state.LastResend.TryGetValue(pid, out last);
-
-                    if (!faked)
+                    if (player.Session != null)
                     {
-                        SendFakeOwner(device, p);
-                        state.Faked.Add(pid);
-                        state.LastResend[pid] = now;
+                        SendTruthOwner(device, player);
                     }
-                    else if (now - last >= ResendSeconds || now < last)
-                    {
-                        SendFakeOwner(device, p);
-                        state.LastResend[pid] = now;
-                    }
-                }
-                else if (faked)
-                {
-                    SendTruthOwner(device, p);
                     state.Faked.Remove(pid);
                     state.LastResend.Remove(pid);
                 }
+                return;
+            }
+
+            float limitSq = faked ? ExitRadiusSq : EnterRadiusSq;
+            if (DistSq(player, device) <= limitSq)
+            {
+                if (!faked)
+                {
+                    SendFakeOwner(device, player);
+                    state.Faked.Add(pid);
+                    state.LastResend[pid] = now;
+                }
+                else if (allowResend)
+                {
+                    float last;
+                    state.LastResend.TryGetValue(pid, out last);
+                    if (now - last >= ResendSeconds || now < last)
+                    {
+                        SendFakeOwner(device, player);
+                        state.LastResend[pid] = now;
+                    }
+                }
+            }
+            else if (faked)
+            {
+                if (player.Session != null)
+                {
+                    SendTruthOwner(device, player);
+                }
+                state.Faked.Remove(pid);
+                state.LastResend.Remove(pid);
+            }
+        }
+
+        /// <summary>
+        /// 玩家移动后的即时假主人迁移（挂 <c>Server.Game.Player.Move</c> Postfix）。
+        /// </summary>
+        /// <remarks>
+        /// 只检查移动的这一个玩家与两个破坏点，不做全量玩家扫描、不做周期重发；
+        /// 进入/离开半径在下一次移动包即生效，1Hz <see cref="Tick"/> 只负责兜底与重发。
+        /// </remarks>
+        internal static void OnPlayerMoved(ServerGamePlayer player)
+        {
+            if (player == null || player.PublicInfo == null)
+            {
+                return;
+            }
+
+            var room = ServerGameRoom.Instance;
+            if (room == null || room.State != EGameState.Survive)
+            {
+                return;
+            }
+
+            var dm = ServerDeviceManager.Instance;
+            if (dm == null)
+            {
+                return;
+            }
+
+            float now = Now;
+            for (int i = 0; i < BreakerStates.All.Length; i++)
+            {
+                var state = BreakerStates.All[i];
+                var device = state.Device;
+                if (device == null)
+                {
+                    continue;
+                }
+                UpdateFakeForPlayer(device, state, player, now, allowResend: false);
             }
         }
 
