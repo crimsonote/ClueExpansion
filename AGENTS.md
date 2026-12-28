@@ -173,7 +173,6 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 | **剪影密度**：7:00 出生位置占位帧、死亡帧仅报告保留、清空剪影 | `docs/剪影密度.md` |
 | **尸体翻出冷却**：翻出后 N 秒内禁止再藏、每具尸体独立、四种藏尸入口与半状态防护 | `docs/尸体翻出冷却.md` |
 | **黑幕转黑**：发信机命令 / 刀转移倒计时到期转黑、保留凶器、超时结算 | `docs/黑幕转黑.md` |
-| **黑方自刀拦截**：拒绝目标为自己的 UseWeapon（C_KILL_PLAYER 自刀） | `docs/黑方自刀拦截.md` |
 | 一次性调查、被证伪的方案、脚本 | `D:\git\DT_Tools\.tmps\`（**不进任何仓库**） |
 
 ## 5. 游戏 API 锚点（0.1.18）→ `docs/游戏API锚点.md`
@@ -582,10 +581,6 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     机制、边界与验证清单：`docs/黑幕转黑.md`。
     已在 ClueDetail `/help` 注册 `/selfblack`（`Channels=None`，仅帮助展示；功能或命令入口关闭时隐藏；发信机 `/help` 不动）。
     无法触发时（任何玩家尝试）仅向发送者发私有发信机回执「此命令只能由持有刀的黑幕执行」（`selfblack.denied`，9 语言）；功能关闭/命令入口关闭时不拦截。
-35. **黑方自刀出刀包拦截（ClueBlackSelfKillGuard，Host，默认启用）**（2026-12-28，待实机）：
-    `Features/Host/BlackSelfKillGuard/`。服务端 `Server.Game.Player.UseWeapon(int)` Prefix 拒绝
-    `targetId == 自己` 的出刀包（DT_Tools `/world.execute me` 等），避免正常局内黑刀杀死自己；
-    不扣刀、不起冷却、不影响对其他目标出刀。机制与验证：`docs/黑方自刀拦截.md`。
 ### 搁置（等用户决策，2026-10-20）
 
 - **头像与「某人」文本无法同时在纯服务端成立**：`UI_ClueSubItem.FillText`（:86635）

@@ -125,7 +125,6 @@ pwsh -File deploy.ps1          # 复制到游戏（游戏需先退出）
 | `CluePickSkill` | 两次选人：先选模型，全员选完后完全重置界面统一选技能；匿名、全局唯一、先到先得 |
 | `Log` | 日志总开关 |
 | `ClueMastermindSelfBlack` | 黑幕持刀时通过发信机命令或刀转移倒计时到期转为黑方并保留凶器（默认关） |
-| `ClueBlackSelfKillGuard` | 拒绝目标为自己的出刀包（C_KILL_PLAYER 自刀），避免黑刀杀死自己（默认开） |
 
 ### 任务满延迟 / 两次选人（2026-11-02，待实机）
 
