@@ -73,6 +73,7 @@
     "cmd.fake.usage": "[시간] [인물] [방] [활동]",
     "cmd.fake.desc": "단서 위조 (블랙 비밀 터미널)",
     "cmd.selfblack.desc": "발신기 명령: 생존 단계에서 흉기를 든 흑막이 스스로 흑으로 전환",
+    "selfblack.denied": "이 명령은 흉기를 든 흑막만 실행할 수 있습니다",
     "fake.blackOnly": "킬러 또는 마스터마인드만 단서를 위조할 수 있습니다.",
     "fake.cancelled": "입력을 취소했습니다.",
     "fake.dead": "사망한 플레이어는 단서를 위조할 수 없습니다.",

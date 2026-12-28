@@ -1,4 +1,6 @@
-﻿using ClueDetail.Core;
+﻿using System.Collections.Generic;
+using ClueDetail.Core;
+using ClueDetail.Core.Language;
 using DummyClient;
 using HarmonyLib;
 using Protocol;
@@ -87,6 +89,7 @@ namespace ClueDetail.Features.Host.MastermindSelfBlack
                         {
                             global::ClueDetail.Core.Log.Info(
                                 $"黑幕转黑：发信机命令忽略（发信机占用不匹配 device={deviceId} pid={sender.PublicInfo.PlayerId}）。");
+                            ReplyDenied(sender, deviceId);
                             return;
                         }
 
@@ -94,6 +97,7 @@ namespace ClueDetail.Features.Host.MastermindSelfBlack
                                 room, sender, out _, out string message))
                         {
                             global::ClueDetail.Core.Log.Info($"黑幕转黑：发信机命令未执行（{message}）。");
+                            ReplyDenied(sender, deviceId);
                             return;
                         }
 
@@ -107,6 +111,19 @@ namespace ClueDetail.Features.Host.MastermindSelfBlack
                     global::ClueDetail.Core.Log.Exception(ex, "黑幕转黑：发信机命令拦截失败。");
                     return false;
                 }
+            }
+
+            /// <summary>给尝试执行命令但无法触发的玩家发送私有发信机回执（不广播、不留痕）。</summary>
+            private static void ReplyDenied(ServerGamePlayer sender, int deviceId)
+            {
+                if (sender == null || sender.PublicInfo == null)
+                {
+                    return;
+                }
+
+                string text = LanguageText.T(sender.PublicInfo.PlayerId, "selfblack.denied");
+                global::ClueDetail.Features.Host.GameChat.GameChatFeature.SendDeviceLines(
+                    sender, deviceId, new List<string> { text });
             }
         }
 

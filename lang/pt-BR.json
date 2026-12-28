@@ -73,6 +73,7 @@
     "cmd.fake.usage": "[hora] [pessoa] [sala] [atividade]",
     "cmd.fake.desc": "falsificação de pistas (terminal secreto dos pretos)",
     "cmd.selfblack.desc": "Comando de interfone: na Sobrevivência, o mentor armado se converte em Negro",
+    "selfblack.denied": "Este comando só pode ser usado pelo mentor que estiver segurando a faca",
     "fake.blackOnly": "Só o assassino ou o cérebro podem falsificar pistas.",
     "fake.cancelled": "Entrada cancelada.",
     "fake.dead": "Jogadores mortos não podem falsificar pistas.",
