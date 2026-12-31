@@ -11,7 +11,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
 {
     internal partial class TimelineDensityFeature
     {
-        /// <summary>开局：记录出生位置，并安排延迟发送 7:00 占位帧。</summary>
+        /// <summary>开局：记录出生位置，并安排延迟发送“开局时刻”占位帧（0.2.6 起为 18:00）。</summary>
         [HarmonyPatch(typeof(ServerGameRoom), "StartSurvive")]
         internal static class StartSurviveHook
         {
@@ -44,11 +44,12 @@ namespace ClueDetail.Features.Host.TimelineDensity
     }
 
     /// <summary>
-    /// 7:00 出生位置占位帧：开局缓存所有活人的出生位置，延迟若干秒后直接广播。
+    /// 开局出生位置占位帧：开局缓存所有活人的出生位置，延迟若干秒后直接广播。
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 时间取 <c>StartSurvive</c> 当时的 <c>TimeManager.SurviveTime</c>（通常 420 = 7:00）。
+    /// 时间取 <c>StartSurvive</c> 当时的 <c>TimeManager.SurviveTime</c>；
+    /// 0.2.6 起开局时钟为 1080 = 18:00（0.2.5 为 420 = 7:00）。
     /// 发送延迟用 <c>OnSurvivalTick</c> 的秒数判断，不依赖 <c>PushAfter</c>；
     /// 暂停期间 tick 不推进，延迟也会顺延。
     /// </para>
@@ -90,7 +91,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
             }
 
             ServerTimeManager time = ServerTimeManager.Instance;
-            _frameTime = time != null ? time.SurviveTime : 420;
+            _frameTime = time != null ? time.SurviveTime : 1080;
 
             int delay = TimelineDensityFeature.SpawnFrameDelaySeconds != null
                 ? TimelineDensityFeature.SpawnFrameDelaySeconds.Value
@@ -170,8 +171,10 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 Frame = frame,
             });
 
+            int hour = _frameTime / 60;
+            int minute = _frameTime % 60;
             global::ClueDetail.Core.Log.Info(
-                $"剪影密度：已发送 7:00 出生位置占位帧 t={_frameTime}，剪影 {frame.Figures.Count} 个。");
+                $"剪影密度：已发送 {hour:D2}:{minute:D2} 出生位置占位帧 t={_frameTime}，剪影 {frame.Figures.Count} 个。");
         }
     }
 }

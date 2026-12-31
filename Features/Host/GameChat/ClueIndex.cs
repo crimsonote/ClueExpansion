@@ -583,7 +583,7 @@ namespace ClueDetail.Features.Host.GameChat
             return true;
         }
 
-        /// <summary>解析时刻：<c>420</c>（原始秒）或 <c>7:00am</c> / <c>19:30</c>（游戏内时钟）。</summary>
+        /// <summary>解析时刻：<c>1080</c>（原始值，0.2.6 开局 18:00）或 <c>19:30</c>（游戏内时钟）。</summary>
         private static bool ParseClock(string text, out int seconds)
         {
             seconds = 0;

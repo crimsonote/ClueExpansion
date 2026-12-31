@@ -18,7 +18,8 @@ namespace ClueDetail.Features.Host.ClueFake
     /// <para>
     /// <b>时间口径</b>：<c>PropositionInfo.Time</c> 与 <c>TimeManager.SurviveTime</c> 是同一个单位
     /// 「游戏内分钟」—— <c>Util.FormatTimeSentence</c>（0.1.18 :27277）里
-    /// <c>小时 = time / 60</c>，开局 7:00am 对应 420，所以 <c>7:49am = 469</c>。
+    /// <c>小时 = time / 60</c>，0.2.6 起开局 18:00 对应 1080，所以 <c>18:49 = 1129</c>
+    /// （0.2.5 及以前开局 7:00 对应 420，例如 <c>7:49am = 469</c>）。
     /// 与原版伪证页 <c>OnWhenDropdownValueChanged</c>（:53730）逐字一致。
     /// </para>
     /// <para>
@@ -28,8 +29,8 @@ namespace ClueDetail.Features.Host.ClueFake
     /// </remarks>
     internal static class ClueFakeLogic
     {
-        /// <summary>开局时刻（7:00am）对应的游戏内分钟。</summary>
-        internal const int GameStartMinute = 420;
+        /// <summary>开局时刻（0.2.6 起 18:00）对应的游戏内分钟；0.2.5 及以前为 7:00 = 420。</summary>
+        internal const int GameStartMinute = 1080;
 
         // ══════════════════ 候选 ══════════════════
 
@@ -141,7 +142,7 @@ namespace ClueDetail.Features.Host.ClueFake
         // ══════════════════ 解析：时间 ══════════════════
 
         /// <summary>
-        /// 解析时间参数：<c>07:00am</c> / <c>7:49</c> / <c>7:49pm</c> / <c>469</c>。
+        /// 解析时间参数：<c>18:00</c> / <c>18:49</c> / <c>6:49pm</c> / <c>1129</c>。
         /// </summary>
         internal static bool TryParseClock(string text, int langId, out int minutes, out string error)
         {
@@ -155,7 +156,7 @@ namespace ClueDetail.Features.Host.ClueFake
                 return false;
             }
 
-            // 纯数字：直接当游戏内分钟（7:49 = 469）
+            // 纯数字：直接当游戏内分钟（18:49 = 1129）
             int raw;
             if (s.IndexOf(':') < 0 && global::System.Int32.TryParse(s, out raw))
             {
@@ -226,20 +227,22 @@ namespace ClueDetail.Features.Host.ClueFake
             return true;
         }
 
-        /// <summary>当前游戏时间（分钟，07:00 = 420 + 已生存分钟）。</summary>
+        /// <summary>
+        /// 当前游戏时间（游戏内分钟）。<c>SurviveTime</c> 本身就是时钟值：
+        /// 0.2.6 起从 1080 = 18:00 开始，每秒 +1（0.2.5 为 420 = 7:00）。
+        /// </summary>
         internal static int NowMinutes()
         {
             var tm = ServerTimeManager.Instance;
-            int survive = tm == null ? 0 : tm.SurviveTime;
-            if (survive < 0)
+            if (tm == null)
             {
-                survive = 0;
+                return GameStartMinute;
             }
 
-            return GameStartMinute + survive / 60;
+            return tm.SurviveTime < GameStartMinute ? GameStartMinute : tm.SurviveTime;
         }
 
-        /// <summary>可写入的线索时间范围：07:00 ~ 23:59（允许写到「现在」之后，伪证本来就是伪造的）。</summary>
+        /// <summary>可写入的线索时间范围：开局时刻（0.2.6 为 18:00）~ 23:59（允许写到「现在」之后，伪证本来就是伪造的）。</summary>
         internal static bool IsWritableClock(int minutes, int langId, out string error)
         {
             error = null;

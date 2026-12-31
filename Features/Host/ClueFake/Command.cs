@@ -25,7 +25,7 @@ namespace ClueDetail.Features.Host.ClueFake
     /// </para>
     /// <para>
     /// <b>参数</b>：<c>[时间] [人物] [房间] [活动]</c>：
-    /// 时间 = <c>07:00am/pm</c> 或游戏内分钟；人物 = 昵称 / <c>#id</c> / <c>b</c> 黑 / <c>m</c> 黑幕；
+        /// 时间 = <c>18:00</c>（或其它 24 小时制/am-pm）或游戏内分钟；人物 = 昵称 / <c>#id</c> / <c>b</c> 黑 / <c>m</c> 黑幕；
     /// 房间 = 编号或名字；活动 = 该房间候选的编号。<c>r</c> = 在当前候选里随机；
     /// <c>x</c>（房间或活动位）= 不录伪证，改为重写下一条真实线索的时间与人物。
     /// </para>
@@ -813,7 +813,7 @@ namespace ClueDetail.Features.Host.ClueFake
             GameChatFeature.ReplyByChannel(room, player, channel, deviceId, null, lines);
         }
 
-        /// <summary>回执里的短时钟：<c>7:49am</c>（无前导 0、无空格，与用户给的交互稿一致）。</summary>
+        /// <summary>回执里的短时钟：<c>18:49</c>（无前导 0、无空格，与用户给的交互稿一致）。</summary>
         private static string ShortClockOf(int minutes)
         {
             int hour = minutes / 60;

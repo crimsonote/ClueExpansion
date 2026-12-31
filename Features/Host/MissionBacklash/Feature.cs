@@ -29,7 +29,7 @@ namespace ClueDetail.Features.Host.MissionBacklash
     /// </para>
     /// <para>
     /// 计时基准是**游戏时钟** <c>TimeManager.SurviveTime</c>（0.1.18 :181666，每秒 +1，
-    /// 每局从 420 = 7:00 起算；<c>SurviveHour = SurviveTime / 60</c> 即游戏内小时）。
+    /// 每局从 1080 = 18:00 起算（0.2.6 起；0.2.5 为 420 = 7:00）；<c>SurviveHour = SurviveTime / 60</c> 即游戏内小时）。
     /// 结算点固定为 <c>SurviveTime % 60 == 0</c> 的整点，每 <c>EveryHours</c> 个整点结算一次 ——
     /// 与「谁在第几秒进局」「黑方第几秒完成任务」都无关，**不会带进局偏移**
     /// （早前按「首次 Tick 对齐」实现，会永远偏 1 秒或更多，已改掉）。
@@ -83,7 +83,7 @@ namespace ClueDetail.Features.Host.MissionBacklash
                 "EveryHours",
                 1,
                 "每几个游戏小时结算一次。默认 1 = 每个整点（1 小时 = 60 秒，即 SurviveTime % 60 == 0）。\n" +
-                "结算点永远落在游戏时钟的整点（7:00、8:00、9:00……），\n" +
+                "结算点永远落在游戏时钟的整点（0.2.6 起为 18:00、19:00、20:00……），\n" +
                 "不会因为进局时刻或任务完成时刻产生偏移。\n" +
                 "允许 1–12；超出范围按边界处理。");
 

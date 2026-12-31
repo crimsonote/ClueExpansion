@@ -55,7 +55,7 @@ namespace ClueDetail.Features.Host.MissionBacklash
 
             long now = time.SurviveTime;
 
-            // 只在**游戏时钟整点**结算（1 小时 = 60 秒）：7:00 / 8:00 / 9:00……
+            // 只在**游戏时钟整点**结算（1 小时 = 60 秒）：0.2.6 起为 18:00 / 19:00 / 20:00……（0.2.5 为 7:00 起）
             // 早前按「首次 Tick 对齐」实现会带入局偏移（421 ⇒ 8:01、9:01……），已废弃。
             if (now <= 0 || now % 60 != 0)
             {

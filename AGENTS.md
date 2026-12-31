@@ -170,7 +170,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
 | **回放时间线**：红色 `--:--` 的四条件、隐藏窗口只有 3 个点、`IsRegular` 硬编码 10、20 分钟录制的影响 | `docs/回放时间线.md` |
 | **任务满报告延迟 + 两次选人**：拦截收口、倒计时冻结、两阶段全局重置、匿名先到先得、中途加入边界 | `docs/任务满报告延迟与两次选人.md` |
 | **搜索次数上限**：服务端 clamp 点、滑条档位、覆盖开关、与 ClueClient 的冲突 | `docs/搜索次数上限.md` |
-| **剪影密度**：7:00 出生位置占位帧、死亡帧仅报告保留、清空剪影 | `docs/剪影密度.md` |
+| **剪影密度**：开局出生位置占位帧（0.2.6 为 18:00）、死亡帧仅报告保留、清空剪影 | `docs/剪影密度.md` |
 | **尸体翻出冷却**：翻出后 N 秒内禁止再藏、每具尸体独立、四种藏尸入口与半状态防护 | `docs/尸体翻出冷却.md` |
 | **黑幕转黑**：发信机命令 / 刀转移倒计时到期转黑、保留凶器、超时结算 | `docs/黑幕转黑.md` |
 | 一次性调查、被证伪的方案、脚本 | `D:\git\DT_Tools\.tmps\`（**不进任何仓库**） |
@@ -377,7 +377,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
       与 `GameRoom.SurvivalTick`（private，每秒检查是否到整点）；第三个挂点
       `TimeManager.ResetSurvival`（public，:181784）在每局开局清桶 ——
       `SurvivalTick` 在非生存阶段**直接 return 且不再重排**（:174300-174303），阶段外没有清理机会，
-      而 `SurviveTime` 每局从 420 重来（:181787），不清的话上一局未到整点的记录会被带进新一局。
+      而 `SurviveTime` 每局从 1080 重来（:181787；18:00，0.2.6 起；0.2.5 为 420），不清的话上一局未到整点的记录会被带进新一局。
     - 负值防护：进度 `Math.Max(0f, current - amount)`、时间走原版
       `Math.Clamp(RemainTime + delta, 0f, TotalTime)`（:181705）⇒ 两者都不会扣成负数；
       另挡 NaN / ±Infinity（配置写脏或反射读出脏值时丢弃该笔，不让整桶变 NaN）。
@@ -534,7 +534,7 @@ pwsh -File deploy.ps1                # 拷贝成功 ≠ 生效，必须重启游
     `[ClueTimelineClear]`（调查阶段开始后重发冲突帧：未报告尸体的 `AttackTime` 改到自己格，让客户端
     `TryGetHiddenWindow` 只挑自己格，避免覆盖已报告尸体的 `_removed` 清晰格；`LogOnly` 可调试）。
     0.2.0 `Capture`/`Send` 均为 private；`TimelineFrame` 字段与 0.1.20 一致（Time/IsKill/Figures/Items/Summons/Devices/AttackTime/Dark）。
-    另：**ClueTimelineDensity 扩展**（2026-12-05，待实机）：`SpawnFrame`（7:00 出生位置占位帧，开局
+    另：**ClueTimelineDensity 扩展**（2026-12-05，待实机）：`SpawnFrame`（开局出生位置占位帧，0.2.6 起为 18:00；开局
     `SpawnFrameDelaySeconds` 秒后直接 `Replicator.Participants` 发送）、
     `KeepKillFrames = always/reported/reported_masked/never`（reported = 未报告先缓存、报告后补发；
     reported_masked = 未报告时命中 KeepPatterns 的帧降级为非作案幕、缓存 IsKill=true 副本供报告后

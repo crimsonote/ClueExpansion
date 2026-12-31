@@ -9,7 +9,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
     /// <remarks>
     /// <para>
     /// 剪影原版每 10 分钟一帧（<c>TimelineRecorder.OnSurvivalTick</c>：<c>surviveTime % 10 == Offset</c>），
-    /// 时间单位是游戏内分钟（<c>SurviveTime</c> 从 420 = 7:00 开始）。
+    /// 时间单位是游戏内分钟（<c>SurviveTime</c> 从 1080 = 18:00 开始；0.2.5 为 420 = 7:00）。
     /// 本功能挂 <c>TimelineRecorder.Send</c> 的 Prefix：命中规则的帧放行，其余常规帧不广播；
     /// 死亡现场帧（<c>IsKill</c>）默认总是保留。
     /// </para>
@@ -22,7 +22,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
         "ClueTimelineDensity",
         "实验性：按类 cron 规则过滤剪影帧（默认关）。KeepPatterns 逗号分隔多个 cron，" +
         "只保留死亡帧与命中规则的常规帧；默认只留整点帧（0 * * * *）。" +
-        "另含：7:00 出生位置占位帧、死亡帧仅报告时保留、清空帧内剪影。",
+        "另含：开局出生位置占位帧（0.2.6 为 18:00）、死亡帧仅报告时保留、清空帧内剪影。",
         defaultEnabled: false,
         side: FeatureSide.Host)]
     internal partial class TimelineDensityFeature
@@ -35,7 +35,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
         /// <summary>死亡现场帧的保留方式：always / reported / never。</summary>
         public static ConfigEntry<string> KeepKillFrames { get; private set; }
 
-        /// <summary>是否填充 7:00 出生位置占位帧。</summary>
+        /// <summary>是否填充开局时刻（0.2.6 为 18:00）的出生位置占位帧。</summary>
         public static ConfigEntry<bool> SpawnFrame { get; private set; }
 
         /// <summary>出生位置占位帧的发送延迟（游戏秒）。</summary>
@@ -83,9 +83,9 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 section,
                 "SpawnFrame",
                 false,
-                "是否填充 7:00 的占位帧：每个剪影对应开局时所有人的出生位置。\n" +
+                "是否填充开局时刻（0.2.6 为 18:00）的占位帧：每个剪影对应开局时所有人的出生位置。\n" +
                 "该帧在开局 SpawnFrameDelaySeconds 秒后再发送，给客户端留初始化时间；" +
-                "时间取开局当时的 SurviveTime（通常 420 = 7:00）。");
+                "时间取开局当时的 SurviveTime（0.2.6 为 1080 = 18:00）。");
 
             SpawnFrameDelaySeconds = config.Bind(
                 section,
@@ -100,7 +100,7 @@ namespace ClueDetail.Features.Host.TimelineDensity
                 "ClearFigures",
                 false,
                 "剪影后处理：启用后清空所有帧里的剪影（Figures），物品、设备、黑暗、攻击时刻等其余字段不动。\n" +
-                "包括 7:00 出生位置占位帧（启用后该帧也只留空剪影）。");
+                "包括开局出生位置占位帧（启用后该帧也只留空剪影）。");
 
             LogDropped = config.Bind(
                 section,
